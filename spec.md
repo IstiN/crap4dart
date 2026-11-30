@@ -603,7 +603,11 @@ checked against `max_lines` / `entries` resolved for the parent's path.
 The violation is reported at the parent's first `part` directive line.
 Excluded parts never count toward the aggregate; a cluster without any
 member declaring `part` directives (an orphan `part of` file whose
-parent is outside the source set) stays a standalone unit.
+parent is outside the source set) stays a standalone unit. Aggregate
+enforcement is only as complete as the scanned set: a `--diff` /
+`--staged` selection that touches only part files leaves the parent
+outside the set, the family cannot form, and those parts are checked
+standalone.
 
 ### 11.2 test_coverage
 

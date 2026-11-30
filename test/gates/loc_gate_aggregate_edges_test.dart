@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:crap4dart/src/files/part_families.dart';
 import 'package:crap4dart/src/gates/quality/loc_gate.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import 'gate_test_utils.dart';
@@ -67,5 +69,17 @@ void main() {
     );
     expect(result.passed, isFalse);
     expect(result.violations.single.message, contains('> max 50'));
+  });
+
+  test('family lookup survives non-normalized paths', () {
+    writeFile(project, 'lib/family.dart', parentContent);
+    writeFile(project, 'lib/parts/leaf.dart', leafContent);
+    final families = PartFamilies.of([
+      p.join(project.path, 'lib', '.', 'family.dart'),
+      p.join(project.path, 'lib/parts/../parts/leaf.dart'),
+    ]);
+    expect(families, hasLength(1));
+    expect(p.basename(families.keys.single), 'family.dart');
+    expect(families.values.single.parts, hasLength(1));
   });
 }

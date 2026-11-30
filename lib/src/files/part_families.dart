@@ -42,8 +42,9 @@ class PartFamily {
 /// a family — those files stay standalone units. Files that fail to read
 /// or parse still contribute the directives the recovered unit carries.
 abstract final class PartFamilies {
-  /// Builds the families for [paths]. Returns parent path -> family,
-  /// restricted to clusters with at least two members.
+  /// Builds the families for [paths]. Returns family per parent, keyed by
+  /// the normalized absolute parent path (`_key`), restricted to clusters
+  /// with at least two members.
   static Map<String, PartFamily> of(Iterable<String> paths) {
     final originals = <String, String>{
       for (final path in paths) _key(path): path,
@@ -59,7 +60,7 @@ abstract final class PartFamilies {
     final families = <String, PartFamily>{};
     for (final group in members.values) {
       final family = _familyFor(group, scanned);
-      if (family != null) families[family.parent] = family;
+      if (family != null) families[_key(family.parent)] = family;
     }
     return families;
   }
