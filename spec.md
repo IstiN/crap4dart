@@ -593,7 +593,7 @@ glob list.
 Fails files longer than `max_lines` (default 800), honoring the
 configured `exclude` globs.
 
-With `aggregate_parts: true` (default `false`), a library and its `part`
+With `is_aggregate_parts: true` (default `false`), a library and its `part`
 files are measured as one unit: Dart's compilation and privacy unit is
 the library, so a `part` group must not be able to hide its size behind
 the file boundary. The parent is summed with its non-excluded part files

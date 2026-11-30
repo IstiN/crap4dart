@@ -42,33 +42,34 @@ void main() {
       );
     });
 
-    test('loc aggregate_parts defaults to false and parses', () {
+    test('loc is_aggregate_parts defaults to false and parses', () {
       expect(
         loader
             .loadString('gates:\n  loc:\n    max_lines: 100\n')
             .gates
             .loc
-            .aggregateParts,
+            .isAggregateParts,
         isFalse,
       );
       expect(
         loader
-            .loadString('gates:\n  loc:\n    aggregate_parts: true\n')
+            .loadString('gates:\n  loc:\n    is_aggregate_parts: true\n')
             .gates
             .loc
-            .aggregateParts,
+            .isAggregateParts,
         isTrue,
       );
     });
 
-    test('loc aggregate_partz is still an unknown key', () {
+    test('loc is_aggregate_partz is still an unknown key', () {
       expect(
-        () => loader.loadString('gates:\n  loc:\n    aggregate_partz: true\n'),
+        () =>
+            loader.loadString('gates:\n  loc:\n    is_aggregate_partz: true\n'),
         throwsA(
           isA<ConfigException>().having(
             (e) => e.key,
             'key',
-            'gates.loc.aggregate_partz',
+            'gates.loc.is_aggregate_partz',
           ),
         ),
       );

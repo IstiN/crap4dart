@@ -346,7 +346,7 @@ gates:
       - '**.freezed.dart'
       - '**.mocks.dart'
     # Measure a library and its `part` files as one unit (off by default).
-    # aggregate_parts: true
+    # is_aggregate_parts: true
   # Enforce a minimum test coverage percentage.
   test_coverage:
     enabled: true
@@ -592,7 +592,7 @@ gates:
 
 - **loc** — fails files longer than `max_lines` (default 800), honoring the
   `exclude` globs (generated files are excluded by default). With
-  `aggregate_parts: true` (default `false`), a library and its `part` files
+  `is_aggregate_parts: true` (default `false`), a library and its `part` files
   are measured as one unit — the aggregate of parent + parts is checked
   against the parent's limit and reported at the parent's first `part`
   directive — so a big library cannot dodge the gate by splitting into

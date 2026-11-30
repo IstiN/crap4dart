@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **loc: `aggregate_parts`** (opt-in, default `false`): measure a library
+- **loc: `is_aggregate_parts`** (opt-in, default `false`): measure a library
   and its `part` files as one unit — the gate sums the parent with its
   non-excluded parts (edges from `part`/`part of`, transitively) and
   checks the aggregate against `max_lines` / `entries` resolved for the

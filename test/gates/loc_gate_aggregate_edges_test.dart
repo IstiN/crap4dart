@@ -59,7 +59,7 @@ void main() {
         configYaml: 'gates:\n'
             '  loc:\n'
             '    max_lines: 5000\n'
-            '    aggregate_parts: true\n'
+            '    is_aggregate_parts: true\n'
             '    entries:\n'
             '      - max_lines: 50\n'
             "        paths: ['lib/**']\n",

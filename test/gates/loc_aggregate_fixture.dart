@@ -13,7 +13,7 @@ const leafContent = "part of '../family.dart';\n"
 
 /// loc config with the per-file limit and aggregation on.
 const aggregateYaml =
-    'gates:\n  loc:\n    max_lines: 100\n    aggregate_parts: true\n';
+    'gates:\n  loc:\n    max_lines: 100\n    is_aggregate_parts: true\n';
 
 /// loc config with the per-file limit and aggregation off (default).
 const perFileYaml = 'gates:\n  loc:\n    max_lines: 100\n';

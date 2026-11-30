@@ -15,7 +15,7 @@ typedef _LocEntry = ({Glob glob, int maxLines});
 /// The `loc` gate: fails files longer than `gates.loc.max_lines`.
 /// Per-path overrides may relax or tighten the limit via `entries`.
 ///
-/// With `aggregate_parts: true` a library and its `part` files are one
+/// With `is_aggregate_parts: true` a library and its `part` files are one
 /// unit: the gate sums the parent with its non-excluded parts and applies
 /// the parent's limit, reporting at the parent's first `part` directive.
 class LocGate implements Gate {
@@ -33,7 +33,7 @@ class LocGate implements Gate {
         for (final path in entry.paths)
           (glob: Glob(path), maxLines: entry.maxLines),
     ];
-    final families = config.aggregateParts
+    final families = config.isAggregateParts
         ? PartFamilies.of(context.files)
         : const <String, PartFamily>{};
     final memberOf = <String, PartFamily>{

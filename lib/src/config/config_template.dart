@@ -77,7 +77,7 @@ gates:
     # entries to the aggregate, reporting at the parent's first `part`
     # directive. Parts cannot hide a big library from the gate.
     # Off by default: turn on and absorb existing groups via a baseline.
-    aggregate_parts: false
+    is_aggregate_parts: false
   # Enforce a minimum test coverage percentage.
   test_coverage:
     enabled: true

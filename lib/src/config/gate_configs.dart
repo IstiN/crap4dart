@@ -43,7 +43,7 @@ class LocGateConfig implements GateConfigFlags {
   ///
   /// Off by default: existing repos have part groups well over the limit
   /// and need to absorb them deliberately (baseline, decomposition).
-  final bool aggregateParts;
+  final bool isAggregateParts;
 
   /// Creates a [LocGateConfig].
   const LocGateConfig({
@@ -53,7 +53,7 @@ class LocGateConfig implements GateConfigFlags {
     this.maxLines = 800,
     this.entries = const [],
     this.exclude = const [kGeneratedGlob, kFreezedGlob, kMocksGlob],
-    this.aggregateParts = false,
+    this.isAggregateParts = false,
   });
 }
 
