@@ -1,15 +1,39 @@
 # Changelog
 
-## Unreleased
+## 0.32.0 — 2026-11-30
 
-- **loc: `is_aggregate_parts`** (opt-in, default `false`): measure a library
-  and its `part` files as one unit — the gate sums the parent with its
-  non-excluded parts (edges from `part`/`part of`, transitively) and
-  checks the aggregate against `max_lines` / `entries` resolved for the
-  parent, reporting at the parent's first `part` directive. A `part`
-  group can no longer hide a big library behind the per-file boundary
-  (research: fa harness `agent_cli.dart` = 36,999 lines across 81 files
-  against a 2,800 limit; #37).
+Beta-grade breaking change, shipped opt-in: a new config key appears
+and the loc report ordering changes, but defaults are untouched — an
+upgrade is behavior-identical until a repo sets the new flag.
+
+- **loc: `is_aggregate_parts`** (opt-in, default `false`): measure a
+  library and its `part` files as one unit — the gate sums the parent
+  with its non-excluded parts and checks the aggregate against
+  `max_lines` / `entries` resolved for the parent, reporting at the
+  parent's first `part` directive. Dart's compilation and privacy unit
+  is the library, so a `part` group can no longer hide a big library
+  behind the per-file boundary. Edges come from both directions (the
+  parent's `part` directives and every file's `part of`, union-find,
+  transitive — enhanced-parts chains group even when a part file fails
+  classic parsing); orphan/dangling `part of` clusters with no
+  declaring member stay standalone; excluded parts (`*.g.dart`,
+  `*.freezed.dart`, `*.mocks.dart` by default) never count toward the
+  aggregate and an excluded parent skips the whole family. Enforcement
+  is only as complete as the scanned set: a `--diff`/`--staged`
+  selection touching only part files checks them standalone (spec
+  §11.1). Motivation and measurements (#37): fa harness
+  `agent_cli.dart` = 36,999 lines across 81 files against a 2,800
+  limit; dmtools-dart 13/13 part-groups over the 800 limit; pub-cache
+  corpus 53 bypass cases; Flutter framework removed hand-written parts
+  entirely (style guide: avoid `part of` — spaghetti, not lasagna).
+- **loc: violations are ranked most-over-limit first** (ties by path).
+  With aggregate mode the spread is huge (fa: 36,999 vs 2,880 lines
+  over), and the biggest offender now leads the report instead of the
+  alphabetically first file. Ordering change only — the same units are
+  flagged either way; JSON output order follows the same ranking.
+- New config key `gates.loc.is_aggregate_parts` (bool, default
+  `false`): strict loader validation as usual — `is_aggregate_partz`
+  stays an unknown-key error; template, README and spec §11.1 updated.
 
 ## 0.31.0 — 2026-11-17
 
