@@ -72,6 +72,12 @@ gates:
       - '$kGeneratedGlob'
       - '$kFreezedGlob'
       - '$kMocksGlob'
+    # Measure a library and its `part` files as one unit: the gate sums
+    # the parent with its non-excluded parts and applies max_lines /
+    # entries to the aggregate, reporting at the parent's first `part`
+    # directive. Parts cannot hide a big library from the gate.
+    # Off by default: turn on and absorb existing groups via a baseline.
+    is_aggregate_parts: false
   # Enforce a minimum test coverage percentage.
   test_coverage:
     enabled: true

@@ -41,5 +41,38 @@ void main() {
         ),
       );
     });
+
+    test('loc is_aggregate_parts defaults to false and parses', () {
+      expect(
+        loader
+            .loadString('gates:\n  loc:\n    max_lines: 100\n')
+            .gates
+            .loc
+            .isAggregateParts,
+        isFalse,
+      );
+      expect(
+        loader
+            .loadString('gates:\n  loc:\n    is_aggregate_parts: true\n')
+            .gates
+            .loc
+            .isAggregateParts,
+        isTrue,
+      );
+    });
+
+    test('loc is_aggregate_partz is still an unknown key', () {
+      expect(
+        () =>
+            loader.loadString('gates:\n  loc:\n    is_aggregate_partz: true\n'),
+        throwsA(
+          isA<ConfigException>().having(
+            (e) => e.key,
+            'key',
+            'gates.loc.is_aggregate_partz',
+          ),
+        ),
+      );
+    });
   });
 }
