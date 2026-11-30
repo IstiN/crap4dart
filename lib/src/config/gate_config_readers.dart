@@ -9,6 +9,7 @@ const String _dirsKey = 'dirs';
 const String _maxParamsKey = 'max_params';
 const String _maxComplexityKey = 'max_complexity';
 const String _minLengthKey = 'min_length';
+const String _aggregatePartsKey = 'aggregate_parts';
 const String _locEntriesCtx = '$kGatePrefix.${GateIds.loc}.entries';
 const String _complexityEntriesCtx =
     '$kGatePrefix.${GateIds.complexity}.entries';
@@ -28,6 +29,7 @@ class _GateConfigReaders {
         _ignorableKey,
         _maxLinesKey,
         _entriesKey,
+        _aggregatePartsKey,
         kExclude
       },
       (map, base, path, ctx) {
@@ -41,6 +43,8 @@ class _GateConfigReaders {
           entries: readLocEntries(map[_entriesKey], path),
           exclude:
               _ConfigScalars.strList(map, kExclude, base.exclude, path, ctx),
+          aggregateParts: _ConfigScalars.readBool(
+              map, _aggregatePartsKey, base.aggregateParts, path, ctx),
         );
       },
     );

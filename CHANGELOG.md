@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **loc: `aggregate_parts`** (opt-in, default `false`): measure a library
+  and its `part` files as one unit — the gate sums the parent with its
+  non-excluded parts (edges from `part`/`part of`, transitively) and
+  checks the aggregate against `max_lines` / `entries` resolved for the
+  parent, reporting at the parent's first `part` directive. A `part`
+  group can no longer hide a big library behind the per-file boundary
+  (research: fa harness `agent_cli.dart` = 36,999 lines across 81 files
+  against a 2,800 limit; #37).
+
 ## 0.31.0 — 2026-11-17
 
 - **New gate `implicit_state`** (33rd): surfaces implicit finite state

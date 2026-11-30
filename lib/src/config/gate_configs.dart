@@ -32,6 +32,19 @@ class LocGateConfig implements GateConfigFlags {
   /// Glob patterns excluded from the gate.
   final List<String> exclude;
 
+  /// Whether a library and its `part` files are measured as one unit.
+  ///
+  /// Dart's unit of compilation and privacy is the library, not the file:
+  /// a `part` group shares one private scope, so splitting code into parts
+  /// sidesteps a per-file limit without decomposing anything. When this
+  /// flag is on, the gate sums a parent library with its non-excluded part
+  /// files and measures the aggregate against `max_lines` / `entries`;
+  /// the violation is reported at the parent's first `part` directive.
+  ///
+  /// Off by default: existing repos have part groups well over the limit
+  /// and need to absorb them deliberately (baseline, decomposition).
+  final bool aggregateParts;
+
   /// Creates a [LocGateConfig].
   const LocGateConfig({
     this.enabled = true,
@@ -40,6 +53,7 @@ class LocGateConfig implements GateConfigFlags {
     this.maxLines = 800,
     this.entries = const [],
     this.exclude = const [kGeneratedGlob, kFreezedGlob, kMocksGlob],
+    this.aggregateParts = false,
   });
 }
 

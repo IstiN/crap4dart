@@ -345,6 +345,8 @@ gates:
       - '**.g.dart'
       - '**.freezed.dart'
       - '**.mocks.dart'
+    # Measure a library and its `part` files as one unit (off by default).
+    # aggregate_parts: true
   # Enforce a minimum test coverage percentage.
   test_coverage:
     enabled: true
@@ -589,7 +591,12 @@ gates:
 ```
 
 - **loc** — fails files longer than `max_lines` (default 800), honoring the
-  `exclude` globs (generated files are excluded by default).
+  `exclude` globs (generated files are excluded by default). With
+  `aggregate_parts: true` (default `false`), a library and its `part` files
+  are measured as one unit — the aggregate of parent + parts is checked
+  against the parent's limit and reported at the parent's first `part`
+  directive — so a big library cannot dodge the gate by splitting into
+  parts (see spec §11.1).
 - **test_coverage** — computes total line coverage from the LCOV entries
   under `dirs` (default `[lib]`) and fails below `min_percent` (default
   80.0). With `per_file: true`, every file below the minimum is reported
