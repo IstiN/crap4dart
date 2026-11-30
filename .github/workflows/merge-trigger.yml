@@ -1,18 +1,16 @@
 # Merge Trigger — thin stub over the canonical pr_approved merge bot.
 # All logic lives in IstiN/dmtools-agentic-workflows/.github/workflows/
-# factory-merge-trigger.yml; the event triggers stay repo-side
-# (workflow_run on Unit Tests + issues:labeled re-entry — the label event
-# must not be swallowed when CI hasn't run yet).
+# factory-merge-trigger.yml; the event triggers stay repo-side.
+# fa passes narrower linking inputs (no PR-label mapping / gh-N pattern)
+# and no PR-label removal to reproduce the historical behavior exactly.
 name: Merge Trigger
 
-run-name: 'Merge Trigger : Unit Tests passed → merge pr_approved issues'
+run-name: 'Merge Trigger : CI passed → merge pr_approved issues'
 
 on:
   workflow_run:
     workflows: ['Quality']
     types: [completed]
-  issues:
-    types: [labeled]
 
 permissions:
   contents: write
@@ -22,14 +20,17 @@ permissions:
 
 jobs:
   merge-trigger:
+    # Tracks dmtools-agentic-workflows @main — always-latest policy (owner
+    # directive 2026-10-04), guarded by
+    # test/machine_kit/factory_stub_ref_test.dart. The callee declares NO
+    # secrets and documents `secrets: inherit` as the PAT passthrough
+    # (GH_TOKEN falls back to github.token inside) — unlike
+    # teammate/sm/merge, whose factories DECLARE SOURCE_GITHUB_TOKEN
+    # required and reject inherit at call time.
     uses: IstiN/dmtools-agentic-workflows/.github/workflows/factory-merge-trigger.yml@main
     with:
       runner: ubuntu-latest
-      remove_pr_label: true
+      remove_pr_label: false
       map_pr_labels: true
-      gh_branch_pattern: true
-    # `secrets: inherit` is safe here — the factory-merge-trigger declares
-    # NO `secrets:` block under workflow_call, so required-secret
-    # validation cannot fail at startup; explicitly mapping an UNdeclared
-    # secret is rejected at call time.
+      gh_branch_pattern: false
     secrets: inherit
