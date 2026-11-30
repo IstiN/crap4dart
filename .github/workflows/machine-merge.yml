@@ -1,15 +1,15 @@
-# Machine merge bot stub — event-driven fast path (frozen machine loop).
+# Machine merge bot stub — event-driven fast path (factory pack).
 #
 # The SM cron tick is best-effort (GitHub silently drops scheduled runs);
 # this workflow reacts to EVENTS: CI conclusion, label changes, head
-# pushes, check-run completions — and runs the deterministic merge bot
+# pushes, check-run completions — and runs the deterministic mergeBot
 # (factory-merge.yml) so approved green PRs merge within seconds.
 # Idempotent against the SM: shared labels, first actor wins.
 name: 'Machine Merge Bot'
 
 on:
   workflow_run:
-    workflows: ['Quality']
+    workflows: ['Quality']           # per-repo: crap4dart's dispatched workflow is 'Quality'
     types: [completed]
   pull_request:
     types: [labeled, synchronize, edited]
@@ -30,18 +30,28 @@ jobs:
   merge:
     # Label events only matter for the machine latches; other PR events
     # (synchronize/edited) always run — cheap and idempotent.
+    # Fork guard: pull_request events from forks run WITHOUT secrets
+    # (GitHub withholds them) — the reusable call then mints an empty
+    # GH_TOKEN and the job dies with gh exit 4 (live: PR #1615 guest
+    # synchronize, run 39127517548, 2026-10-18). Guest merges flow through
+    # workflow_run (CI completed — base-repo context, secrets present);
+    # a fork pull_request event itself has nothing for the bot to do.
     if: >-
       github.event_name != 'pull_request' ||
-      github.event.action != 'labeled' ||
-      contains(github.event.label.name, 'ai_') ||
-      contains(github.event.label.name, 'pr_approved')
-    # Frozen machine loop (same freeze contract as machine-sm.yml: agents
-    # resolve from dmtools-agents RELEASES by vars.AGENTS_VERSION).
+      (
+        github.event.pull_request.head.repo.fork == false &&
+        (
+          github.event.action != 'labeled' ||
+          contains(github.event.label.name, 'ai_') ||
+          contains(github.event.label.name, 'pr_approved')
+        )
+      )
     uses: IstiN/dmtools-agentic-workflows/.github/workflows/factory-merge.yml@main
     with:
-      runner: ubuntu-latest
-      # your PR CI — the bot's workflow-run fallback reads its runs when
-      # a head carries no check runs.
-      ci_workflow: quality.yml
+      ci_workflow: ci.yml
     secrets:
       SOURCE_GITHUB_TOKEN: ${{ secrets.SOURCE_GITHUB_TOKEN }}
+      # App auth (awf#52): minted installation token wins over the PAT
+      # inside the factory when both secrets are present.
+      APP_ID: ${{ secrets.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}

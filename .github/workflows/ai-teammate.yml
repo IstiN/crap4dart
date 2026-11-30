@@ -1,46 +1,51 @@
-# AI Teammate — thin stub over the factory home (dmtools-agentic-workflows).
+# AI Teammate — thin stub over the dmtools-agents factory (reusable pack).
 #
-# ALL logic lives in IstiN/dmtools-agentic-workflows/.github/workflows/
+# ROLLOUT SCOPE (this phase): the loop reacts ONLY to artifacts authored
+# by the machine itself — issues opened by `ai-teammate` and PRs opened
+# by `ai-teammate`. Human-created issues (even labeled/assigned to the
+# agent) do NOT trigger anything yet; that gate opens in a later phase.
+#
+#   issue ASSIGNED to ai-teammate   → factory, leg=dev (fresh handoff)
+#   issue labeled while assigned     → factory, leg derived by the guard
+#   PR opened by ai-teammate         → factory, leg=review on the linked
+#                                      issue (parsed from the PR body)
+#   workflow_dispatch (SM / manual)  → leg pinned by input
+#
+# ALL loop logic lives in IstiN/dmtools-agents/.github/workflows/
 # factory-teammate.yml (guard, legs, verdict, sessions, memory). This file
 # carries only what cannot live in a reusable workflow: the repository
-# event triggers, the per-issue concurrency group, and the call itself.
+# event triggers, the author filter, the PR→issue resolution, the
+# per-issue concurrency group, and the call itself.
 #
-#   issue assigned/labeled → factory guard → dev/review/rework leg
-#   workflow_dispatch (SM / manual) → leg pinned by input
-#
-# Secrets (EXPLICIT mapping — the factory DECLARES SOURCE_GITHUB_TOKEN as a
-# required named secret, and `secrets: inherit` does not satisfy
-# required-secret validation at call time):
-#   SOURCE_GITHUB_TOKEN (required); AI provider keys ride the generic
-#   CUSTOM_PROVIDER_KEYn slots (name via CUSTOM_PROVIDER_KEYn_NAME).
+# Secrets (explicit mapping): SOURCE_GITHUB_TOKEN (required by the factory),
+# ZAI_CODE_KEY, KIMI_REVIEW_KEY (optional provider keys).
+# Vars: FA_VERSION_MACHINE || FA_VERSION || latest, DMTOOLS_VERSION,
+# MAX_AUTO_REWORK_ROUNDS.
+
 name: 'AI Teammate'
 
 run-name: >-
   ${{ github.event_name == 'workflow_dispatch' &&
-      format('▶ {0} (SM) · {1}', github.event.inputs.leg,
-        (github.event.inputs.pr || '') != '' && format('pr-{0}', github.event.inputs.pr)
-        || format('gh-{0}', github.event.inputs.issue)) ||
-      github.event.label.name == 'pr_approved' && '✅ pr_approved' ||
-      github.event.label.name == 'agent:rework' && '🔧 rework' ||
-      github.event.label.name == 'agent:review' && '🔍 review' ||
-      contains(github.event.issue.labels.*.name, 'agent:rework') && '🔧 rework' ||
-      contains(github.event.issue.labels.*.name, 'agent:review') && '🔍 review' ||
-      '⚒️ dev' }}
-  · ${{ (github.event.inputs.pr || '') != '' && format('pr-{0}', github.event.inputs.pr)
-      || format('gh-{0}', github.event.issue.number || github.event.inputs.issue) }}${{
-      github.event.issue.title && format(': {0}', github.event.issue.title) || '' }}
+      ((github.event.inputs.pr || '') != '' &&
+       format('▶ {0} (SM) · pr-{1}', github.event.inputs.leg, github.event.inputs.pr) ||
+       format('▶ {0} (SM) · gh-{1}', github.event.inputs.leg, github.event.inputs.issue)) ||
+      format('{0} · gh-{1}: {2}',
+        github.event.action == 'assigned' && '⚒️ dev (assigned handoff)' || 'machine loop',
+        github.event.issue.number, github.event.issue.title) }}
 
 on:
   issues:
-    # assigned + labeled — the issues trigger is the dev intake (assignment
-    # to the machine login); label events let the pr_approved re-entry and
-    # manual agent:review/agent:rework overrides reach the guard. The awf
-    # guard skips status-label echoes at evaluation.
+    # assigned only — labeled REMOVED (2026-10-01): every label echo (the dev
+    # leg's own status:In Development, SM backfills) spawned a queued twin run
+    # behind the per-issue concurrency group (live dmd gh-317/gh-318); the
+    # in-run dedupe cannot act — workflow-level concurrency holds the whole
+    # run pending before any job starts. Leg dispatching is dispatch-only
+    # (SM workflow_dispatch; manual rework override #544 = dispatch leg=rework).
     types: [assigned]
   workflow_dispatch:
     inputs:
       issue:
-        description: 'Issue number (empty for PR-anchored runs, #687)'
+        description: 'Issue number to run the agent on (empty for PR-anchored runs, #687)'
         required: false
         type: string
         default: ''
@@ -59,88 +64,135 @@ on:
         type: string
         default: ''
 
+# Explicit top-level permissions, minimal read: job-level grants below carry
+# the real rights (SEC-08 review #849, thread -1oD — a top-level write block
+# becomes the default for every future job in this workflow). The factory
+# job's own permissions block mirrors the pinned callee's declared scopes
+# (factory-teammate.yml declares contents/issues/pull-requests/actions
+# write): a reusable workflow cannot RAISE rights above the CALLING JOB's
+# effective grant, so an explicit read-only block ON THE CALLING JOB made
+# every call fail validation with startup_failure (live bisect,
+# 2026-09-18) — the job-scoped mirror is the minimal consistent set (SEC-08,
+# #796).
 permissions:
-  # The factory (factory-teammate.yml@e611e5f) requests this set and a
-  # reusable workflow cannot RAISE rights above its caller — the stub must
-  # grant the ceiling or every dispatch startup-fails (live dmtools-agents
-  # 2026-10-03: 'requesting actions: write, contents: write, issues: write,
-  # pull-requests: write, but is only allowed contents: read').
-  actions: write
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   # PR-anchored dispatches (#544/#687) carry no issue — fall back to the pr
-  # input so each PR keeps its OWN group ('ai-teammate-issue-pr-123');
+  # input so each PR keeps its OWN group ('ai-teammate-issue-pr-266');
   # without it every PR-anchored run shares the empty group and serializes
   # across unrelated PRs.
   group: ai-teammate-issue-${{ github.event.issue.number || github.event.inputs.issue || format('pr-{0}', github.event.inputs.pr) }}
   cancel-in-progress: false
 
 jobs:
-  dedupe:
-    # First-wins: the `issues` trigger fires on assigned AND labeled, so one
-    # manual launch can dispatch two dev legs minutes apart (live gh-305 twin,
-    # 2026-09-30: 36767724353 in_progress + 36767943650 pending behind the
-    # concurrency group, both event=issues). The concurrency group only
-    # SERIALIZES twins — this gate makes the younger run self-cancel when an
-    # older live run of this workflow already anchors the same issue/pr.
-    runs-on: ubuntu-slim
-    outputs:
-      duplicate: ${{ steps.gate.outputs.duplicate }}
-    steps:
-      - name: Self-cancel if an identical live leg already holds the anchor
-        id: gate
-        env:
-          GH_TOKEN: ${{ secrets.SOURCE_GITHUB_TOKEN }}
-          ANCHOR: ${{ github.event.issue.number || github.event.inputs.issue || format('pr-{0}', github.event.inputs.pr) }}
-        run: |
-          case "$ANCHOR" in
-            pr-*) T="$ANCHOR" ;;
-            *)    T="gh-$ANCHOR" ;;
-          esac
-          LIVE=$( { gh run list -R "$GITHUB_REPOSITORY" --workflow ai-teammate.yml --status in_progress --json databaseId,displayTitle --jq '.[]'
-                    gh run list -R "$GITHUB_REPOSITORY" --workflow ai-teammate.yml --status queued    --json databaseId,displayTitle --jq '.[]'
-                    gh run list -R "$GITHUB_REPOSITORY" --workflow ai-teammate.yml --status pending   --json databaseId,displayTitle --jq '.[]'
-                  } | jq -s --argjson self '${{ github.run_id }}' --arg t "$T" '
-                    [ .[]
-                      | select(.databaseId != $self)
-                      | select(.displayTitle | test("(^|[^0-9])" + $t + "([^0-9]|$)")) ]
-                    | length')
-          if [ "${LIVE:-0}" -gt 0 ]; then
-            echo "::notice::identical live leg holds $T — cancelling this duplicate ($LIVE holder(s) found)"
-            echo "duplicate=true" >> "$GITHUB_OUTPUT"
-            gh run cancel "${{ github.run_id }}" -R "$GITHUB_REPOSITORY" || true
-            exit 0
-          fi
-          echo "duplicate=false" >> "$GITHUB_OUTPUT"
-
-
-  teammate:
-    needs: dedupe
-    # Assignment gate: issues must be ASSIGNED to ai-teammate; the
-    # pr_approved label re-entry (merge bot arming) and dispatch runs (SM /
-    # manual leg override) reach the factory even with empty gate outputs.
+  # Assignment gate. Runs ONLY when the issue is assigned to `ai-teammate`
+  # (the human handoff) or on explicit dispatch (SM ticks). Everything else
+  # exits empty and the factory job is skipped. PRs do NOT trigger this
+  # workflow: the loop's review/rework legs are driven by SM ticks and
+  # issue labels, and pull_request-triggered runs of this stub validated
+  # as startup_failure on PRs #624/#625 (red-X noise with no value).
+  gate:
     if: >-
-      needs.dedupe.outputs.duplicate != 'true' &&
-      ((github.event_name == 'issues' &&
-       contains(github.event.issue.assignees.*.login, 'ai-teammate')) ||
-      (github.event_name == 'issues' &&
-       github.event.label.name == 'pr_approved') ||
-      github.event_name == 'workflow_dispatch')
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' && contains(github.event.issue.assignees.*.login, 'ai-teammate'))
+    runs-on: ubuntu-24.04
+    # Read-only: this job only resolves assignees/inputs and echoes outputs.
+    # It inherits the workflow-level read-only default and must NOT see the
+    # factory job's write scopes (SEC-08 review, #796).
+    permissions:
+      contents: read
+    outputs:
+      issue: ${{ steps.resolve.outputs.issue }}
+      leg: ${{ steps.resolve.outputs.leg }}
+    steps:
+      - name: Resolve target issue and leg for this event
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          NUMBER: ${{ github.event.number }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -eu
+          case "$EVENT" in
+            workflow_dispatch)
+              # Manual/SM dispatch: inputs flow straight through.
+              echo "issue=${ISSUE_NUMBER}" >> "$GITHUB_OUTPUT"   # empty here; factory takes inputs.issue
+              echo "leg=" >> "$GITHUB_OUTPUT"
+              ;;
+            issues)
+              # Assignment-driven loop: a fresh `assigned` event (human
+              # handoff) → dev leg; `labeled` (agent:review / agent:rework
+              # added by the machine itself while assigned) → guard derives.
+              # POLICY (#693 steering): dev fires ONLY when ai-teammate is
+              # the sole assignee — any human assignee owns the issue and
+              # the machine stands by for reviews instead (review paths:
+              # review-external-once / agent:review on the eventual PR).
+              if [ "$ACTION" = "assigned" ]; then
+                HUMAN=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}" \
+                  --jq '[.assignees[].login] | map(select(. != "ai-teammate")) | length')
+                if [ "$HUMAN" = "0" ]; then
+                  echo "leg=dev" >> "$GITHUB_OUTPUT"
+                else
+                  echo "leg=" >> "$GITHUB_OUTPUT"
+                  echo "::notice title=machine-standby::issue #${ISSUE_NUMBER} has a human assignee — no dev, review-only"
+                fi
+              else
+                echo "leg=" >> "$GITHUB_OUTPUT"
+              fi
+              echo "issue=${ISSUE_NUMBER}" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+          echo "→ gate done (see outputs)"
+
+  factory:
+    needs: gate
+    # Dispatch runs carry the target in inputs (gate outputs are empty by
+    # design there); event runs carry it in gate outputs.
+    if: needs.gate.result == 'success' && (needs.gate.outputs.issue != '' || github.event_name == 'workflow_dispatch')
+    # Job-scoped grants mirroring the pinned callee's declared scopes (a
+    # reusable call is capped by the calling job's effective permissions —
+    # see the top-level comment). Scoped to THIS job so any future job in
+    # this workflow defaults to the top-level read-only.
+    permissions:
+      contents: write         # the factory pushes branches / session trees
+      issues: write           # labels, comments, close-issue safety net
+      pull-requests: write    # PR creation, review threads, update-branch
+      actions: write          # actions/cache save phase + workflow_dispatch
+    # Tracks dmtools-agentic-workflows @main — always-latest policy (owner
+    # directive 2026-10-04): awf main is load-bearing and review-gated, so
+    # awf fixes (teammate defaults awf#12, kicker real ticks awf#13,
+    # per-SHA concurrency awf#14) go live on merge, no re-pin ceremony.
+    # Accepted trade-off: a mutable ref executes whatever sits at the awf
+    # main head at run start. The ENGINE (dmtools-agents) stays pinned
+    # machine-loop stubs — guarded by
+    # test/machine_kit/factory_stub_ref_test.dart.
     uses: IstiN/dmtools-agentic-workflows/.github/workflows/factory-teammate.yml@main
     with:
-      runner: ubuntu-latest
-      issue: ${{ github.event.issue.number || github.event.inputs.issue }}
-      leg: ${{ github.event.inputs.leg || '' }}
-      reason: ${{ github.event.inputs.reason || github.event_name }}
+      # The literal uses-ref: the factory requires it (it cannot derive its
+      # own ref — github.workflow_ref in a called workflow is the CALLER's).
+      flutter-version: 'stable'  # explicit: awf no longer defaults to a Flutter toolchain
+      # STRING — number/choice-typed reusable inputs cannot take expressions.
+      issue: ${{ needs.gate.outputs.issue || github.event.inputs.issue }}
+      # #687: PR-anchored review (SM dispatches with pr instead of issue).
       pr: ${{ github.event.inputs.pr || '' }}
-      machine-author: 'ai-teammate'
-      # Toolchains the agent legs install (cached). Unlisted = nothing installed.
-      flutter-version: 'stable'
-      CUSTOM_PROVIDER_KEY1_NAME: 'ZAI_API_KEY'
-    # Explicit mapping — see the secrets note at the top of this file.
+      # #687: machine login via jobParams — branch-independent (the
+      # checked-out PR branch carries no machineAuthor config).
+      machine-author: ${{ vars.MACHINE_AUTHOR || '' }}
+      leg: ${{ needs.gate.outputs.leg || github.event.inputs.leg || '' }}
+      reason: ${{ github.event.inputs.reason || 'ai-teammate-author gate' }}
+      # 2026-10-17 incident: ubuntu-slim force-cancels teammate jobs at
+      # ~15m20-52s (5 cancelled legs tonight; agents repo: 6/6 at ~15m24s).
+      # Legs under ~13 min survive — that's why short fa legs looked fine.
+      # Owner decision: ai-teammate legs pin ubuntu-latest; CI stays slim.
+      runner: 'ubuntu-latest'
+    # Explicit mapping — the factory DECLARES SOURCE_GITHUB_TOKEN as a
+    # required named secret (plus optional ZAI_CODE_KEY / KIMI_REVIEW_KEY),
+    # and `secrets: inherit` does not satisfy required-secret validation at
+    # call time (live bisect on dmtools-dart: inherit => startup failure).
     secrets:
       SOURCE_GITHUB_TOKEN: ${{ secrets.SOURCE_GITHUB_TOKEN }}
-      CUSTOM_PROVIDER_KEY1: ${{ secrets.ZAI_API_KEY }}
+      ZAI_CODE_KEY: ${{ secrets.ZAI_CODE_KEY }}
+      KIMI_REVIEW_KEY: ${{ secrets.KIMI_REVIEW_KEY }}
