@@ -1420,20 +1420,23 @@ issue #40: the two checks are style flattening, not complexity
 reduction, and consumer rework campaigns applying their guidance
 inside `while`/`for` walks produced control-flow regressions (a
 loop-terminal return moved into the loop body; a flatten merged two
-same-named classes on a false subsumption). Two checks:
+same-named classes on a false subsumption). One check:
 
-1. **Redundant else** — an `if`/`else` whose then-branch always exits:
-   ends with `return`, `break`, `continue`, `throw`, `rethrow`, a
-   block whose last statement exits, an `if`/`else` pair whose both
-   branches exit, or a `try` whose body exits and whose finally is
-   absent, empty, or exits. The `else` is redundant and its body
-   dedents. An inner `if` without an `else` shall never count as
-   exiting (control falls through when its condition is false);
-   `switch` bodies shall not be analyzed (case fall-through).
-2. **Chain after terminal then** — an `else if` following an
-   always-exiting then-branch, flagged as a flattening hint (guard
-   sequence or dispatch table); the rewrite is not mechanical, so the
-   message shall not promise a specific fix.
+**Redundant else** — an `if`/`else` whose then-branch always exits:
+ends with `return`, `break`, `continue`, `throw`, `rethrow`, a
+block whose last statement exits, an `if`/`else` pair whose both
+branches exit, or a `try` whose body exits and whose finally is
+absent, empty, or exits. The `else` is redundant and its body
+dedents. An inner `if` without an `else` shall never count as
+exiting (control falls through when its condition is false);
+`switch` bodies shall not be analyzed (case fall-through).
+
+**Else-if chains are NOT flagged by design.** A rework on issue #40
+dropped the former chain-flattening hint entirely:
+`if (a) return X; else if (b) return Y; else Z` is the idiomatic,
+uniform shape — flattening it into guard clauses (`if (a) return X;
+if (b) return Y; return Z`) is a taste rewrite, not a complexity
+reduction, so neither the chain nor any of its links is flagged.
 
 **Loop-context caveat (mandatory finding text).** The detector proves
 only that the *then* exits; it says nothing about what the flattened

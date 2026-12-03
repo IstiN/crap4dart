@@ -6,34 +6,36 @@ import 'flow_scan_gate.dart';
 
 /// The loop-context caveat appended to every finding of this gate:
 /// the detector proves the *then* exits, but says nothing about what
-/// the flattened chain must preserve per iteration.
+/// the dedented body must preserve per iteration.
 const String _loopCaveat = 'inside a loop, a trailing terminal return '
     'belongs after the loop, not in the body — verify the moved '
     'statement is reached on the same conditions as the removed else';
 
-/// The `redundant_else` gate: flags an `else` (or `else if`) following
-/// an always-exiting then-branch. Split out of `collapsible_flow`
-/// (issue #40): these two checks are style flattening, not complexity
-/// reduction, and two consumer transforms that followed their guidance
+/// The `redundant_else` gate: flags a redundant `else` after an
+/// always-exiting then-branch. Split out of `collapsible_flow`
+/// (issue #40): the check is style flattening, not complexity
+/// reduction, and consumer fixes that followed its dedent guidance
 /// inside `while`/`for` walks produced control-flow regressions.
 ///
-/// Two checks:
+/// One check:
 ///
-/// 1. **Redundant else** — `if (c) { return X; } else { Y }` where the
-///    then-branch *always exits* (`return`, `break`, `continue`,
-///    `throw`, `rethrow`, a block ending in one of those, an if-chain
-///    whose every branch exits, or a try whose body and non-empty
-///    finally exit): the `else` is redundant — dedent its body. An
-///    inner `if` *without* an `else` never counts as exiting: control
-///    falls through when its condition is false, so dedenting would
-///    change behavior.
-/// 2. **Chain after terminal then** — an `else if` following an
-///    always-exiting then-branch. The whole chain wants a guard
-///    sequence or a dispatch table; that rewrite is not mechanical, so
-///    this check only points at it (no fix-shaped message).
+/// **Redundant else** — `if (c) { return X; } else { Y }` where the
+/// then-branch *always exits* (`return`, `break`, `continue`,
+/// `throw`, `rethrow`, a block ending in one of those, an if-chain
+/// whose every branch exits, or a try whose body and non-empty
+/// finally exit): the `else` is redundant — dedent its body. An
+/// inner `if` *without* an `else` never counts as exiting: control
+/// falls through when its condition is false, so dedenting would
+/// change behavior.
 ///
-/// Both messages carry the loop-context caveat: a per-iteration
-/// fall-through proof is required before any dedent/flatten. Default
+/// **Else-if chains are not flagged by design** (owner review on
+/// issue #40): `if (a) return X; else if (b) return Y; else Z` is the
+/// idiomatic, uniform shape — flattening it into guard clauses is a
+/// taste rewrite, so the former chain-flattening hint was dropped
+/// entirely.
+///
+/// The finding carries the loop-context caveat: a per-iteration
+/// fall-through proof is required before any dedent. Default
 /// severity is `warning` (reported, not failing) — every finding is
 /// correct code, and the rewrite must be verified per site; raise to
 /// `error` only after a campaign has proven the shapes safe.
@@ -66,28 +68,32 @@ class _Scanner extends FindingScanner {
   }
 
   /// An always-exiting then-branch makes a plain `else` redundant
-  /// (dedent) and turns an `else if` into a chain flattening hint.
-  /// Both messages carry the loop-context caveat: the detector proves
-  /// the then exits, not that the flattened shape preserves the
-  /// per-iteration fall-through of the original chain.
+  /// (dedent). The message carries the loop-context caveat: the
+  /// detector proves the then exits, not that the dedented shape
+  /// preserves the per-iteration fall-through of the original chain.
+  /// An `else if` chain is NOT flagged — not the chain head (its else
+  /// is another if) and no chain link (an `else if` whose innermost
+  /// else is plain): the chain shape is idiomatic (owner review on
+  /// issue #40).
   void _checkAlwaysExitingThen(IfStatement node) {
     final elseStatement = node.elseStatement;
     if (elseStatement == null) return;
+    if (elseStatement is IfStatement) return;
+    if (_isChainLink(node)) return;
     if (!_alwaysExits(node.thenStatement)) return;
-    if (elseStatement is IfStatement) {
-      add(
-        elseStatement,
-        'else-if follows an always-exiting then branch — flatten the '
-        'chain into guard clauses or a dispatch table only after a '
-        'per-iteration fall-through proof ($_loopCaveat)',
-      );
-    } else {
-      add(
-        node,
-        'redundant else after an always-exiting then branch — dedent '
-        'the else body only after a fall-through proof ($_loopCaveat)',
-      );
-    }
+    add(
+      node,
+      'redundant else after an always-exiting then branch — dedent '
+      'the else body only after a fall-through proof ($_loopCaveat)',
+    );
+  }
+
+  /// Whether [node] is itself the `else if` of an enclosing chain —
+  /// chain links are never flagged, however their innermost else
+  /// looks.
+  bool _isChainLink(IfStatement node) {
+    final parent = node.parent;
+    return parent is IfStatement && parent.elseStatement == node;
   }
 }
 

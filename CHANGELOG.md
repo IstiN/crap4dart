@@ -13,15 +13,19 @@
   (check #1) had zero regressions and stays in `collapsible_flow`
   unchanged.
   - `redundant_else` (34th gate) flags a redundant `else` after an
-    always-exiting then-branch and an `else if` after a terminal then
-    (chain-flattening hint), with the same always-exits analysis as
-    before. Default `severity: warning` — the findings are correct
-    code and the rewrite needs a per-site proof, so they are reported
-    but no longer fail the run; `gates.redundant_else.severity: error`
-    opts back into enforcement. Existing configs keep loading
-    unchanged: `collapsible_flow: {severity: error}` now governs
-    check #1 only (the intended scope cut), and the new key is
-    additive.
+    always-exiting then-branch (single early-return `if` with a plain
+    trailing `else`), with the same always-exits analysis as before.
+    The former always-exiting else-if flatten hint (check #3) was
+    dropped entirely in rework: **else-if chains are NOT flagged by
+    design** — `if (a) return X; else if (b) return Y; else Z` is the
+    idiomatic, uniform shape, and flattening it into guard clauses is
+    a taste rewrite, not a complexity reduction. Default
+    `severity: warning` — the findings are correct code and the
+    rewrite needs a per-site proof, so they are reported but no longer
+    fail the run; `gates.redundant_else.severity: error` opts back
+    into enforcement. Existing configs keep loading unchanged:
+    `collapsible_flow: {severity: error}` now governs check #1 only
+    (the intended scope cut), and the new key is additive.
   - Finding text hardened with a loop-context caveat: inside a loop, a
     trailing terminal return belongs after the loop, not in the body —
     verify the moved statement is reached on the same conditions as

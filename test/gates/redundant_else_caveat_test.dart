@@ -20,24 +20,6 @@ String? next(Iterator<String> it) {
     expect(message, contains('after the loop, not in the body'));
   });
 
-  test('the chain finding carries the loop-context caveat', () async {
-    final result = await runOn('''
-String f(int x) {
-  if (x < 0) {
-    return 'neg';
-  } else if (x == 0) {
-    return 'zero';
-  }
-  return 'pos';
-}
-''');
-    final message = result.violations.single.message;
-    expect(message, contains('fall-through proof'));
-    expect(message, contains('same conditions as the removed else'));
-    expect(message, contains('inside a loop'));
-    expect(message, contains('after the loop, not in the body'));
-  });
-
   test('summary counts findings and checked ifs', () async {
     final result = await runOn('''
 String f(bool c) {

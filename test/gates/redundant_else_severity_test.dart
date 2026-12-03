@@ -6,9 +6,9 @@ import 'package:test/test.dart';
 
 import 'gate_test_utils.dart';
 
-/// A fixture carrying all three former collapsible_flow shapes: a
-/// collapsible if (check #1), a redundant else (check #2) and an
-/// else-if after a terminal then (check #3).
+/// A fixture carrying a collapsible if (check #1) and a redundant
+/// else (check #2); the trailing else-if chain is NOT flagged by
+/// design.
 const String mixedShapes = '''
 String pick(int x, bool a, bool b, bool c) {
   if (a) {
@@ -54,7 +54,7 @@ void main() {
     final (:collapsible, :redundant) = await runPair('');
     expect(redundant.passed, isTrue, reason: 'warning never fails the run');
     expect(redundant.warning, isTrue);
-    expect(redundant.violations, hasLength(2));
+    expect(redundant.violations, hasLength(1));
     // collapsible_flow only carries check #1 now; its default is
     // warning too, so nothing fails the run.
     expect(collapsible.passed, isTrue);
@@ -71,7 +71,7 @@ gates:
     expect(collapsible.passed, isFalse);
     expect(collapsible.violations.single.message, contains('&&'));
     expect(redundant.warning, isTrue);
-    expect(redundant.violations, hasLength(2));
+    expect(redundant.violations, hasLength(1));
   });
 
   test('explicit opt-in restores error severity for redundant_else', () async {
@@ -85,7 +85,7 @@ gates:
     expect(collapsible.passed, isFalse);
     expect(redundant.passed, isFalse);
     expect(redundant.warning, isFalse);
-    expect(redundant.violations, hasLength(2));
+    expect(redundant.violations, hasLength(1));
   });
 
   test('redundant_else can be disabled in config', () async {

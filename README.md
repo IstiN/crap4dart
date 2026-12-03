@@ -407,12 +407,13 @@ gates:
   collapsible_flow:
     enabled: true
     severity: warning
-  # Split from collapsible_flow: an `else` (or `else if`) after an
+  # Split from collapsible_flow: a redundant `else` after an
   # always-exiting then-branch. Style flattening, not complexity
-  # reduction — warning severity by default; the finding text carries
-  # a loop-context caveat (inside a loop, a trailing terminal return
-  # belongs after the loop, not in the body), so verify the rewrite
-  # per site before raising this to error.
+  # reduction — warning severity by default. Else-if chains are
+  # NOT flagged (idiomatic; flattening is taste). The finding text
+  # carries a loop-context caveat (inside a loop, a trailing terminal
+  # return belongs after the loop, not in the body), so verify the
+  # rewrite per site before raising this to error.
   redundant_else:
     enabled: true
     severity: warning
@@ -895,23 +896,25 @@ gates:
   (`if (x case P)`) are never merged. Every finding is correct code —
   warning severity by default. Independently validated by DCM's
   `avoid-collapsible-if`.
-- **redundant_else** — flags an `else` (or `else if`) after an
+- **redundant_else** — flags a redundant `else` after an
   always-exiting then-branch: `if (c) { return X; } else { Y }` wants
   the `else` dedented when the then-branch always exits
   (`return`/`break`/`continue`/`throw`/`rethrow` or a block/if-chain
   ending in one — an inner `if` *without* an `else` never counts,
-  control falls through), and an `else if` after an always-exiting
-  then-branch is a chain-flattening hint (guard sequence or dispatch
-  table). Split from `collapsible_flow` (issue #40): this is style
-  flattening, not complexity reduction — consumer fixes that followed
-  the dedent/flatten guidance inside loop walks moved a loop-terminal
-  return into the loop body. Every finding therefore carries a
-  loop-context caveat and requires a per-iteration fall-through proof:
-  the moved statement must be reached on the same conditions as the
-  removed else, and inside a loop a trailing terminal return belongs
-  *after* the loop, not in the body. Warning severity by default;
-  raise to error only after a campaign has proven the shapes safe.
-  Independently validated by DCM's `avoid-redundant-else`.
+  control falls through). Split from `collapsible_flow` (issue #40):
+  this is style flattening, not complexity reduction — consumer fixes
+  that followed the dedent guidance inside loop walks moved a
+  loop-terminal return into the loop body. Else-if chains are NOT
+  flagged by design (owner review): `if (a) return X; else if (b)
+  return Y; else Z` is the idiomatic, uniform shape, and flattening
+  it into guard clauses is taste, not a complexity reduction. Every
+  finding therefore carries a loop-context caveat and requires a
+  per-iteration fall-through proof: the moved statement must be
+  reached on the same conditions as the removed else, and inside a
+  loop a trailing terminal return belongs *after* the loop, not in
+  the body. Warning severity by default; raise to error only after a
+  campaign has proven the shapes safe. Independently validated by
+  DCM's `avoid-redundant-else`.
 
 - **implicit_state** — surfaces *implicit finite state machines*:
   boolean-cluster FSMs (≥ `min_flags` lifecycle bool flags mutated

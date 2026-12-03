@@ -16,10 +16,12 @@ import 'flow_scan_gate.dart';
 ///    conditions (`if (x case P)`) are never merged — a pattern cannot
 ///    be expressed as a `&&` operand.
 ///
-/// The former redundant-else and chain-flattening checks live in the
-/// separate `redundant_else` gate since issue #40: they are style
-/// flattening rather than complexity reduction, and their guidance
-/// produced control-flow regressions inside loop walks.
+/// The former redundant-else check lives in the separate
+/// `redundant_else` gate since issue #40: style flattening rather
+/// than complexity reduction, and its guidance produced control-flow
+/// regressions inside loop walks. The chain-flattening hint was
+/// dropped entirely (else-if chains are idiomatic and are not
+/// flagged by design).
 ///
 /// Every finding is correct code — this gate trades flatness, not
 /// bugs. Default severity is therefore `warning`. Independently
