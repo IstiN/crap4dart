@@ -67,6 +67,36 @@ class CollapsibleFlowGateConfig implements GateConfigFlags {
   });
 }
 
+/// Redundant else gate settings (`redundant_else`).
+///
+/// Split from `collapsible_flow` (issue #40): flagging an `else` after
+/// an always-exiting then-branch (and the chain-flattening hint) is
+/// style flattening, not complexity reduction, and applying that
+/// guidance inside loop walks has produced control-flow regressions —
+/// the findings are reported but do not fail the run unless a config
+/// explicitly raises the severity.
+class RedundantElseGateConfig implements GateConfigFlags {
+  /// Whether the gate is enabled.
+  final bool enabled;
+
+  /// Whether violations fail the run or are reported as warnings.
+  /// Defaults to `warning`: every finding is correct code and the
+  /// dedent/flatten rewrite needs a per-site fall-through proof (the
+  /// finding text carries the loop-context caveat).
+  final GateSeverity severity;
+
+  /// Whether `// crap:ignore` comments may suppress violations of this
+  /// gate. Disabled by default — suppression must be opted into.
+  final bool ignorable;
+
+  /// Creates a [RedundantElseGateConfig].
+  const RedundantElseGateConfig({
+    this.enabled = true,
+    this.severity = GateSeverity.warning,
+    this.ignorable = false,
+  });
+}
+
 /// Non-null assertion gate settings (`non_null_assertion`).
 class NonNullAssertionGateConfig implements GateConfigFlags {
   /// Whether the gate is enabled.
@@ -107,6 +137,9 @@ class QualityGatesConfig {
   /// Collapsible flow gate (`collapsible_flow`).
   final CollapsibleFlowGateConfig collapsibleFlow;
 
+  /// Redundant else gate (`redundant_else`).
+  final RedundantElseGateConfig redundantElse;
+
   /// Non-null assertion gate (`non_null_assertion`).
   final NonNullAssertionGateConfig nonNullAssertion;
 
@@ -119,6 +152,7 @@ class QualityGatesConfig {
     this.identicalBranches = const IdenticalBranchesGateConfig(),
     this.enumNameContract = const EnumNameContractGateConfig(),
     this.collapsibleFlow = const CollapsibleFlowGateConfig(),
+    this.redundantElse = const RedundantElseGateConfig(),
     this.nonNullAssertion = const NonNullAssertionGateConfig(),
     this.implicitState = const ImplicitStateGateConfig(),
   });

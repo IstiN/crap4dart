@@ -1,6 +1,6 @@
 import 'package:test/test.dart';
 
-import 'collapsible_flow_gate_test.dart' show runOn;
+import 'redundant_else_gate_test.dart' show runOn;
 
 void main() {
   test('try/finally exit shapes', () async {

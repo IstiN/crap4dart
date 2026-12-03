@@ -536,9 +536,9 @@ Known gate ids: `loc`, `test_coverage`, `golden`, `hardcoded_strings`,
 `public_docs`, `duplication`, `file_naming`, `magic_constants`,
 `broken_goldens`, `test_assertions`, `folder_structure`, `external`,
 `mutation`, `similarity`, `string_hazards`, `identical_branches`,
-`enum_name_contract`, `collapsible_flow`, `non_null_assertion`,
-`implicit_state`, `record_named_fields`, `inline_record_types`,
-`record_size`, `scattered_constants`.
+`enum_name_contract`, `collapsible_flow`, `redundant_else`,
+`non_null_assertion`, `implicit_state`, `record_named_fields`,
+`inline_record_types`, `record_size`, `scattered_constants`.
 
 ## 11. Quality Gates
 
@@ -552,7 +552,7 @@ Gates shall run in the fixed order: `loc`, `test_coverage`,
 `public_docs`, `hardcoded_strings`, `accessibility`, `golden`,
 `weight_of_class`, `mutation`, `similarity`, `string_hazards`,
 `identical_branches`, `enum_name_contract`, `collapsible_flow`,
-`non_null_assertion`. A gate
+`redundant_else`, `non_null_assertion`. A gate
 disabled in the
 config shall
 produce a skipped result. The run shall fail when at least one gate fails;
@@ -1273,7 +1273,7 @@ rename-drift hazard and the `final String value` fix.
 
 The `collapsible_flow` gate shall flag control-flow nesting that a
 semantics-preserving mechanical rewrite can flatten, resolved from the
-parsed-unresolved AST only. Three checks:
+parsed-unresolved AST only. One check:
 
 1. **Collapsible if** — an `if` without `else` and without a pattern
    condition (`case` clause) whose then-branch contains only one
@@ -1281,18 +1281,11 @@ parsed-unresolved AST only. Three checks:
    pattern condition. The two conditions merge into a single `&&`
    condition; short-circuit evaluation preserves order, so the merge
    is always equivalent.
-2. **Redundant else** — an `if`/`else` whose then-branch always exits:
-   ends with `return`, `break`, `continue`, `throw`, `rethrow`, a
-   block whose last statement exits, an `if`/`else` pair whose both
-   branches exit, or a `try` whose body exits and whose finally is
-   absent, empty, or exits. The `else` is redundant and its body
-   dedents. An inner `if` without an `else` shall never count as
-   exiting (control falls through when its condition is false);
-   `switch` bodies shall not be analyzed (case fall-through).
-3. **Chain after terminal then** — an `else if` following an
-   always-exiting then-branch, flagged as a flattening hint (guard
-   sequence or dispatch table); the rewrite is not mechanical, so the
-   message shall not promise a specific fix.
+
+The former redundant-else and chain-after-terminal-then checks moved
+to the `redundant_else` gate (§11.31) per issue #40: they are style
+flattening rather than complexity reduction, and their rewrite
+guidance produced control-flow regressions inside loop walks.
 
 Default severity: warning. Default enabled: true. Configurable keys:
 `enabled`, `severity`, `ignorable`. Every violation shall carry the
@@ -1417,3 +1410,46 @@ refactor. Config keys: `enabled`, `severity` (default `warning`),
 `ignorable` (default false), `min_flags`, `min_mutators`. Unknown keys
 are config errors.
 
+
+### 11.31 redundant_else
+
+The `redundant_else` gate shall flag an `else` (or `else if`) that
+follows an always-exiting then-branch, resolved from the
+parsed-unresolved AST only. Split from `collapsible_flow` (§11.28) per
+issue #40: the two checks are style flattening, not complexity
+reduction, and consumer rework campaigns applying their guidance
+inside `while`/`for` walks produced control-flow regressions (a
+loop-terminal return moved into the loop body; a flatten merged two
+same-named classes on a false subsumption). Two checks:
+
+1. **Redundant else** — an `if`/`else` whose then-branch always exits:
+   ends with `return`, `break`, `continue`, `throw`, `rethrow`, a
+   block whose last statement exits, an `if`/`else` pair whose both
+   branches exit, or a `try` whose body exits and whose finally is
+   absent, empty, or exits. The `else` is redundant and its body
+   dedents. An inner `if` without an `else` shall never count as
+   exiting (control falls through when its condition is false);
+   `switch` bodies shall not be analyzed (case fall-through).
+2. **Chain after terminal then** — an `else if` following an
+   always-exiting then-branch, flagged as a flattening hint (guard
+   sequence or dispatch table); the rewrite is not mechanical, so the
+   message shall not promise a specific fix.
+
+**Loop-context caveat (mandatory finding text).** The detector proves
+only that the *then* exits; it says nothing about what the flattened
+shape must preserve per iteration. Every violation message shall
+carry the caveat: the moved statement must be reached on the same
+conditions as the removed else, and inside a loop a trailing terminal
+return belongs *after* the loop, not in the body. A fix shall be
+applied only after a per-iteration fall-through proof: for each loop
+iteration that previously reached the `else`, the rewritten code must
+still fall through to the post-loop (or next-arm) control flow on the
+same conditions — not exit the loop early.
+
+**Severity model.** Default severity: warning — findings are correct
+code and the rewrite needs a per-site proof, so they shall not fail
+the run unless a config explicitly raises the gate to `error` (opt-in
+for campaigns that have proven the shapes safe). Default enabled:
+true. Configurable keys: `enabled`, `severity`, `ignorable`. Every
+violation shall carry the file and line of the offending construct.
+Independently validated by DCM's `avoid-redundant-else`.

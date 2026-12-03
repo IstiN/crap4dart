@@ -38,4 +38,26 @@ void f(bool a, bool b) {
     expect(result.passed, isFalse);
     expect(result.violations.single.line, 2);
   });
+
+  test('redundant-else and chain shapes are scoped out (issue #40)', () async {
+    // Both former checks #2/#3 live in the separate redundant_else
+    // gate; collapsible_flow no longer flags them.
+    final result = await runOn('''
+String f(int x, bool c) {
+  if (c) {
+    return 'c';
+  } else {
+    return 'not-c';
+  }
+  if (x < 0) {
+    return 'neg';
+  } else if (x == 0) {
+    return 'zero';
+  }
+  return 'pos';
+}
+''');
+    expect(result.passed, isTrue, reason: result.summary);
+    expect(result.summary, contains('no collapsible flow'));
+  });
 }

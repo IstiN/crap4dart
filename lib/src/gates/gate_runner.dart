@@ -30,6 +30,7 @@ import 'similarity/similarity_gate.dart';
 import 'content/string_hazards_gate.dart';
 import 'identical_branches_gate.dart';
 import 'quality/collapsible_flow_gate.dart';
+import 'quality/redundant_else_gate.dart';
 import 'quality/enum_name_contract_gate.dart';
 import 'quality/implicit_state_gate.dart';
 import 'quality/non_null_assertion_gate.dart';
@@ -104,6 +105,7 @@ class GateRunner {
         const IdenticalBranchesGate(),
         const EnumNameContractGate(),
         const CollapsibleFlowGate(),
+        const RedundantElseGate(),
         const NonNullAssertionGate(),
         const ImplicitStateGate(),
       ];
@@ -253,6 +255,7 @@ class GateRunner {
         GateIds.identicalBranches: gates.quality.identicalBranches,
         GateIds.enumNameContract: gates.quality.enumNameContract,
         GateIds.collapsibleFlow: gates.quality.collapsibleFlow,
+        GateIds.redundantElse: gates.quality.redundantElse,
         GateIds.nonNullAssertion: gates.quality.nonNullAssertion,
         GateIds.implicitState: gates.quality.implicitState,
       };

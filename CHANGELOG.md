@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+- **`collapsible_flow` scoped to its collapsible-if check; checks
+  #2/#3 move to a new `redundant_else` gate** (#40). Consumer
+  evidence: 23 findings fixed on a ~3.5k-file repo, gates enforced at
+  `severity: error` — 2 control-flow regressions, both from the
+  else-chain checks inside `while`/`for` walks (a dedent moved a
+  loop-terminal `return null;` into the loop body; a flatten merged
+  two same-named classes on a false subsumption), ~14 more were pure
+  style dedents on all-returning chains. The collapsible-if `&&` merge
+  (check #1) had zero regressions and stays in `collapsible_flow`
+  unchanged.
+  - `redundant_else` (34th gate) flags a redundant `else` after an
+    always-exiting then-branch and an `else if` after a terminal then
+    (chain-flattening hint), with the same always-exits analysis as
+    before. Default `severity: warning` — the findings are correct
+    code and the rewrite needs a per-site proof, so they are reported
+    but no longer fail the run; `gates.redundant_else.severity: error`
+    opts back into enforcement. Existing configs keep loading
+    unchanged: `collapsible_flow: {severity: error}` now governs
+    check #1 only (the intended scope cut), and the new key is
+    additive.
+  - Finding text hardened with a loop-context caveat: inside a loop, a
+    trailing terminal return belongs after the loop, not in the body —
+    verify the moved statement is reached on the same conditions as
+    the removed else. spec §11.31 (new) and §11.28 (rewritten) require
+    a per-iteration fall-through proof before applying a dedent or
+    flatten; template, README and AGENTS.md updated.
+
 ## 0.32.0 — 2026-11-30
 
 Beta-grade breaking change, shipped opt-in: a new config key appears
