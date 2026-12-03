@@ -461,6 +461,16 @@ gates:
   collapsible_flow:
     enabled: true
     severity: warning
+  # Split from collapsible_flow: a redundant `else` after an
+  # always-exiting then-branch. Style flattening, not complexity
+  # reduction — warning severity by default. Else-if chains are
+  # NOT flagged (idiomatic; flattening is taste). The finding text
+  # carries a loop-context caveat (inside a loop, a trailing terminal
+  # return belongs after the loop, not in the body), so verify the
+  # rewrite per site before raising this to error.
+  redundant_else:
+    enabled: true
+    severity: warning
   # Flag every non-null assertion: the postfix `!` operator (`x!`) and
   # the null-assert pattern (`case var x!`). A bang crashes on null
   # where `?.`/`??` (expressions) or a null-check pattern (`?`)

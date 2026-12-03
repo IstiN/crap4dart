@@ -576,6 +576,28 @@ class _ExtendedGateConfigReaders {
     );
   }
 
+  static RedundantElseGateConfig readRedundantElse(
+    Object? node,
+    RedundantElseGateConfig base,
+    String path,
+  ) {
+    return _ConfigScalars.readGateConfig(
+      node,
+      base,
+      path,
+      '$kGatePrefix.${GateIds.redundantElse}',
+      const {_enabledKey, _severityKey, _ignorableKey},
+      (map, base, path, ctx) {
+        final flags = _ConfigScalars.gateFlags(map, base, path, ctx);
+        return RedundantElseGateConfig(
+          enabled: flags.enabled,
+          severity: flags.severity,
+          ignorable: flags.ignorable,
+        );
+      },
+    );
+  }
+
   static ImplicitStateGateConfig readImplicitState(
     Object? node,
     ImplicitStateGateConfig base,

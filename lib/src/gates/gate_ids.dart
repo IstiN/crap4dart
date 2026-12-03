@@ -103,6 +103,9 @@ abstract final class GateIds {
   /// Collapsible flow gate (`collapsible_flow`).
   static const String collapsibleFlow = 'collapsible_flow';
 
+  /// Redundant else gate (`redundant_else`).
+  static const String redundantElse = 'redundant_else';
+
   /// Non-null assertion gate (`non_null_assertion`).
   static const String nonNullAssertion = 'non_null_assertion';
 
@@ -142,6 +145,7 @@ abstract final class GateIds {
     identicalBranches,
     enumNameContract,
     collapsibleFlow,
+    redundantElse,
     nonNullAssertion,
     implicitState,
   ];

@@ -1,6 +1,17 @@
+import 'package:crap4dart/src/gates/gate.dart';
+import 'package:crap4dart/src/gates/quality/redundant_else_gate.dart';
 import 'package:test/test.dart';
 
-import 'collapsible_flow_gate_test.dart' show runOn;
+import 'gate_test_utils.dart';
+
+/// Runs [RedundantElseGate] over [source] in a temp project.
+Future<GateResult> runOn(String source) async {
+  final root = createTempProject();
+  addTearDown(() => root.deleteSync(recursive: true));
+  writeFile(root, 'lib/main.dart', source);
+  final context = makeContext(root, ['lib/main.dart']);
+  return const RedundantElseGate().run(context);
+}
 
 void main() {
   test('flags a redundant else after a returning then', () async {

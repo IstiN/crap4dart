@@ -37,8 +37,8 @@ crap4dart is a Dart port of the Java tool
   `file_naming`, `magic_constants`, `scattered_constants`, `broken_goldens`,
   `test_assertions`, `folder_structure`, `external`, `mutation`,
   `similarity`, `string_hazards`, `identical_branches`,
-  `enum_name_contract`, `collapsible_flow`, `non_null_assertion`,
-  `implicit_state`
+  `enum_name_contract`, `collapsible_flow`, `redundant_else`,
+  `non_null_assertion`, `implicit_state`
 - **Gate framework**: per-path thresholds (`entries`), warning
   severity, baseline mode, opt-in ignore markers
 - **Configuration** via `crap4dart.yaml` with strict validation
@@ -402,10 +402,19 @@ gates:
     enabled: true
     severity: warning
   # Flag control-flow nesting that a mechanical rewrite can flatten:
-  # collapsible `if (a) { if (b) X }`, redundant `else` after an
-  # always-exiting then-branch, and else-if chains worth a dispatch
-  # table.
+  # collapsible `if (a) { if (b) X }` merges into a single `&&`
+  # condition.
   collapsible_flow:
+    enabled: true
+    severity: warning
+  # Split from collapsible_flow: a redundant `else` after an
+  # always-exiting then-branch. Style flattening, not complexity
+  # reduction — warning severity by default. Else-if chains are
+  # NOT flagged (idiomatic; flattening is taste). The finding text
+  # carries a loop-context caveat (inside a loop, a trailing terminal
+  # return belongs after the loop, not in the body), so verify the
+  # rewrite per site before raising this to error.
+  redundant_else:
     enabled: true
     severity: warning
   # Flag every non-null assertion (`x!`, `case var x!`) — crashes on
@@ -883,15 +892,29 @@ gates:
 - **collapsible_flow** — flags control-flow nesting a mechanical
   rewrite can flatten: `if (a) { if (b) X }` merges into
   `if (a && b) X` (short-circuit `&&` preserves order — always
-  equivalent, even with `await`ed conditions); `if (c) { return X; }
-  else { Y }` dedents the `else` when the then-branch always exits
+  equivalent, even with `await`ed conditions). Pattern conditions
+  (`if (x case P)`) are never merged. Every finding is correct code —
+  warning severity by default. Independently validated by DCM's
+  `avoid-collapsible-if`.
+- **redundant_else** — flags a redundant `else` after an
+  always-exiting then-branch: `if (c) { return X; } else { Y }` wants
+  the `else` dedented when the then-branch always exits
   (`return`/`break`/`continue`/`throw`/`rethrow` or a block/if-chain
   ending in one — an inner `if` *without* an `else` never counts,
-  control falls through); and an `else if` after an always-exiting
-  then-branch is a chain-flattening hint (guard sequence or dispatch
-  table). Pattern conditions (`if (x case P)`) are never merged. Every
-  finding is correct code — warning severity by default. Independently
-  validated by DCM's `avoid-collapsible-if`/`avoid-redundant-else`.
+  control falls through). Split from `collapsible_flow` (issue #40):
+  this is style flattening, not complexity reduction — consumer fixes
+  that followed the dedent guidance inside loop walks moved a
+  loop-terminal return into the loop body. Else-if chains are NOT
+  flagged by design (owner review): `if (a) return X; else if (b)
+  return Y; else Z` is the idiomatic, uniform shape, and flattening
+  it into guard clauses is taste, not a complexity reduction. Every
+  finding therefore carries a loop-context caveat and requires a
+  per-iteration fall-through proof: the moved statement must be
+  reached on the same conditions as the removed else, and inside a
+  loop a trailing terminal return belongs *after* the loop, not in
+  the body. Warning severity by default; raise to error only after a
+  campaign has proven the shapes safe. Independently validated by
+  DCM's `avoid-redundant-else`.
 
 - **implicit_state** — surfaces *implicit finite state machines*:
   boolean-cluster FSMs (≥ `min_flags` lifecycle bool flags mutated
