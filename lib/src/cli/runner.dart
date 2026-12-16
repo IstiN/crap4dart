@@ -57,7 +57,7 @@ Future<String> gitTopLevel(String dir) async {
 }
 
 /// Current crap4dart version.
-const String crap4dartVersion = '0.33.0';
+const String crap4dartVersion = '0.33.1';
 const String _runTestsFlag = 'run-tests';
 
 const String _lcovFlag = 'lcov';

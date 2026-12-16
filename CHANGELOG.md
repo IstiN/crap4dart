@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.33.1 — 2026-12-16
+
+- Fix: `map.json`'s `structure.cycles` section was not valid JSON (files
+  were emitted via `List.toString()` without quotes). The structure
+  section is now built through the JSON encoder, and a test parses the
+  generated map.json with a standard JSON parser (reported by the Fa
+  agent doing machine consumption of the cycles data).
 ## 0.33.0 — 2026-12-16
 
 - New informational command `map`: deterministic AST-first code

@@ -204,14 +204,15 @@ class MapCommand extends Command<int> {
   }
 
   String _structureJson(FsmMap map, StructureGraph structure) {
-    final base = map.toJsonString();
-    final structurePart = ',"structure": {'
-        '"files": ${structure.nodes.length},'
-        '"edges": ${structure.edgeCount},'
-        '"cycles": ['
-        '${_cycles.map((c) => '{"size": ${c.size}, "files": ${c.files}}').join(',')}'
-        ']}';
-    return '${base.substring(0, base.length - 1)}$structurePart}';
+    final base = jsonDecode(map.toJsonString()) as Map<String, Object?>;
+    base['structure'] = {
+      'files': structure.nodes.length,
+      'edges': structure.edgeCount,
+      'cycles': [
+        for (final c in _cycles) {'size': c.size, 'files': c.files},
+      ],
+    };
+    return const JsonEncoder.withIndent('  ').convert(base);
   }
 
   FsmCoverageOverlay _buildCoverage(String root, List<String> rest) {
