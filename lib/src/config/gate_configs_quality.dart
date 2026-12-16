@@ -113,6 +113,9 @@ class QualityGatesConfig {
   /// Implicit state machine gate (`implicit_state`).
   final ImplicitStateGateConfig implicitState;
 
+  /// Import cycle gate (`import_cycles`).
+  final ImportCyclesGateConfig importCycles;
+
   /// Creates a [QualityGatesConfig].
   const QualityGatesConfig({
     this.stringHazards = const StringHazardsGateConfig(),
@@ -121,6 +124,7 @@ class QualityGatesConfig {
     this.collapsibleFlow = const CollapsibleFlowGateConfig(),
     this.nonNullAssertion = const NonNullAssertionGateConfig(),
     this.implicitState = const ImplicitStateGateConfig(),
+    this.importCycles = const ImportCyclesGateConfig(),
   });
 }
 
@@ -174,5 +178,29 @@ class ImplicitStateGateConfig implements GateConfigFlags {
     this.ignorable = false,
     this.minFlags = 3,
     this.minMutators = 2,
+  });
+}
+
+/// Import cycle gate settings (`import_cycles`).
+class ImportCyclesGateConfig implements GateConfigFlags {
+  /// Whether the gate is enabled.
+  final bool enabled;
+
+  /// Whether violations fail the run or are reported as warnings.
+  /// Defaults to `warning`: existing facades start with an audit.
+  final GateSeverity severity;
+
+  /// Whether `// crap:ignore` comments may suppress violations.
+  final bool ignorable;
+
+  /// Maximum cycle-group size tolerated before a violation is reported.
+  final int maxCycleSize;
+
+  /// Creates an [ImportCyclesGateConfig].
+  const ImportCyclesGateConfig({
+    this.enabled = true,
+    this.severity = GateSeverity.warning,
+    this.ignorable = false,
+    this.maxCycleSize = 5,
   });
 }

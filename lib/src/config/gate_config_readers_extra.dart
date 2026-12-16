@@ -608,6 +608,30 @@ class _ExtendedGateConfigReaders {
     );
   }
 
+  static ImportCyclesGateConfig readImportCycles(
+    Object? node,
+    ImportCyclesGateConfig base,
+    String path,
+  ) {
+    return _ConfigScalars.readGateConfig(
+      node,
+      base,
+      path,
+      '$kGatePrefix.${GateIds.importCycles}',
+      const {_enabledKey, _severityKey, _ignorableKey, 'max_cycle_size'},
+      (map, base, path, ctx) {
+        final flags = _ConfigScalars.gateFlags(map, base, path, ctx);
+        return ImportCyclesGateConfig(
+          enabled: flags.enabled,
+          severity: flags.severity,
+          ignorable: flags.ignorable,
+          maxCycleSize: _ConfigScalars.readInt(
+              map, 'max_cycle_size', base.maxCycleSize, path, ctx),
+        );
+      },
+    );
+  }
+
   static NonNullAssertionGateConfig readNonNullAssertion(
     Object? node,
     NonNullAssertionGateConfig base,

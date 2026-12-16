@@ -27,6 +27,7 @@ import 'exit_codes.dart';
 import 'goldens_command.dart';
 import 'profile_command.dart';
 import 'reorder_command.dart';
+import 'map_command.dart';
 import 'similarity_command.dart';
 import 'memory_command.dart';
 import 'skill_command.dart';
@@ -56,7 +57,7 @@ Future<String> gitTopLevel(String dir) async {
 }
 
 /// Current crap4dart version.
-const String crap4dartVersion = '0.32.0';
+const String crap4dartVersion = '0.33.0';
 const String _runTestsFlag = 'run-tests';
 
 const String _lcovFlag = 'lcov';
@@ -89,6 +90,7 @@ class Crap4DartRunner {
       ..addCommand(SkillCommand(projectRoot: projectRoot))
       ..addCommand(GoldensCommand(projectRoot: projectRoot))
       ..addCommand(SimilarityCommand(projectRoot: projectRoot))
+      ..addCommand(MapCommand(projectRoot: projectRoot))
       ..addCommand(ReorderCommand(projectRoot: projectRoot))
       ..addCommand(MemoryCommand(projectRoot: projectRoot))
       ..addCommand(InitCommand(projectRoot: projectRoot))

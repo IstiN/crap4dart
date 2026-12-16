@@ -1417,3 +1417,22 @@ refactor. Config keys: `enabled`, `severity` (default `warning`),
 `ignorable` (default false), `min_flags`, `min_mutators`. Unknown keys
 are config errors.
 
+
+
+## `map` command
+
+`crap4dart map [--output DIR] [paths...]` — deterministic AST-first FSM
+extraction (informational, exit 0). Detects `Bloc<E,S>`/`Cubit<S>`
+subclasses and enum-typed class fields with switch/direct-assignment
+transitions. Writes `map.md`, `map.json`, `map.html` (default
+`build/fsm_map`). Known limits: unresolved AST (uppercase constructor
+heuristic for emit targets), no switch-expression transitions, no
+cross-file setter resolution (marked dynamic instead).
+
+
+## `import_cycles` gate
+
+Reports strongly connected import groups above `max_cycle_size`
+(default 5) files: cyclic facade libraries hide real module size behind
+per-file limits. `severity: warning` by default; violations carry the
+first file (sorted) and the group size with the first 3 members.
