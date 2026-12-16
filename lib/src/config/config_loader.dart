@@ -282,6 +282,8 @@ class ConfigLoader {
           map[GateIds.nonNullAssertion], base.nonNullAssertion, path),
       implicitState: _ExtendedGateConfigReaders.readImplicitState(
           map[GateIds.implicitState], base.implicitState, path),
+      importCycles: _ExtendedGateConfigReaders.readImportCycles(
+          map[GateIds.importCycles], base.importCycles, path),
     );
   }
 

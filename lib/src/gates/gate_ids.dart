@@ -109,6 +109,9 @@ abstract final class GateIds {
   /// Implicit state machine gate (`implicit_state`).
   static const String implicitState = 'implicit_state';
 
+  /// Import cycle gate (`import_cycles`).
+  static const String importCycles = 'import_cycles';
+
   /// Every gate id in runner order.
   static const List<String> all = [
     loc,
@@ -144,5 +147,6 @@ abstract final class GateIds {
     collapsibleFlow,
     nonNullAssertion,
     implicitState,
+    importCycles,
   ];
 }

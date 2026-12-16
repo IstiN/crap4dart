@@ -24,38 +24,6 @@ class LocGate implements Gate {
   /// Creates a [LocGate].
   const LocGate();
 
-  @override
-  String get id => GateIds.loc;
-
-  @override
-  Future<GateResult> run(GateContext context) async {
-    final config = context.config.gates.loc;
-    final globs = [
-      for (final entry in config.entries)
-        for (final path in entry.paths)
-          (glob: Glob(path), maxLines: entry.maxLines),
-    ];
-    final units = _Units.of(context, config);
-    final flagged = <_Flagged>[];
-    var checked = 0;
-    for (final file in context.files) {
-      if (context.matchesAnyGlob(file, config.exclude)) continue;
-      final entry = units.check(context, config, globs, file);
-      if (entry != null) flagged.add(entry);
-      checked++;
-    }
-    flagged.sort(_byExcess);
-    final violations = [
-      for (final entry in flagged) entry.violation,
-    ];
-    final summary = violations.isEmpty
-        ? '$checked files within $checked limits'
-        : '${violations.length}/$checked files over their limit';
-    return violations.isEmpty
-        ? GateResult.pass(id, summary: summary)
-        : GateResult.fail(id, violations, summary: summary);
-  }
-
   /// Most-over-limit first, ties by path — the biggest offender is the
   /// first thing a reader sees.
   static int _byExcess(_Flagged a, _Flagged b) {
@@ -131,6 +99,38 @@ class LocGate implements Gate {
     if (content.isEmpty) return 0;
     final newlines = '\n'.allMatches(content).length;
     return content.endsWith('\n') ? newlines : newlines + 1;
+  }
+
+  @override
+  String get id => GateIds.loc;
+
+  @override
+  Future<GateResult> run(GateContext context) async {
+    final config = context.config.gates.loc;
+    final globs = [
+      for (final entry in config.entries)
+        for (final path in entry.paths)
+          (glob: Glob(path), maxLines: entry.maxLines),
+    ];
+    final units = _Units.of(context, config);
+    final flagged = <_Flagged>[];
+    var checked = 0;
+    for (final file in context.files) {
+      if (context.matchesAnyGlob(file, config.exclude)) continue;
+      final entry = units.check(context, config, globs, file);
+      if (entry != null) flagged.add(entry);
+      checked++;
+    }
+    flagged.sort(_byExcess);
+    final violations = [
+      for (final entry in flagged) entry.violation,
+    ];
+    final summary = violations.isEmpty
+        ? '$checked files within $checked limits'
+        : '${violations.length}/$checked files over their limit';
+    return violations.isEmpty
+        ? GateResult.pass(id, summary: summary)
+        : GateResult.fail(id, violations, summary: summary);
   }
 }
 

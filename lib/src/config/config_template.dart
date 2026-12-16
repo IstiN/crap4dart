@@ -480,4 +480,12 @@ gates:
     severity: warning
     min_flags: 3
     min_mutators: 2
+
+  # Import cycle groups (facade libraries importing each other instead
+  # of part/part of). Groups above max_cycle_size files are reported;
+  # adopt via warning + baseline.
+  import_cycles:
+    enabled: true
+    severity: warning
+    max_cycle_size: 5
 ''';

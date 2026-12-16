@@ -8,6 +8,19 @@ projects.
 ![CRAP](badges/crap.svg)
 ![memory churn](badges/memory.svg)
 
+## FSM map (`map`)
+
+`crap4dart map` extracts **explicit state machines** deterministically
+from parsed sources (no LLM calls): `Bloc`/`Cubit` subclasses
+(`on<Event>` handlers, `emit(...)` targets, `state is X` guards,
+constructor initial states) and enum-backed FSMs (enum-typed fields,
+`switch (field)` case transitions, direct assignments). Output:
+`build/fsm_map/map.md` (Mermaid `stateDiagram-v2` per machine),
+`map.json` (graph with `file:line` anchors), `map.html` (viewable
+storyboard). Unguarded handlers render from the `any` pseudo-state;
+non-constructor emits and non-constant assignments are marked
+`(expression)` (dynamic) rather than dropped. Informational only.
+
 ## What is CRAP?
 
 CRAP (Change Risk Anti-Patterns) combines cyclomatic complexity with test
@@ -38,7 +51,7 @@ crap4dart is a Dart port of the Java tool
   `test_assertions`, `folder_structure`, `external`, `mutation`,
   `similarity`, `string_hazards`, `identical_branches`,
   `enum_name_contract`, `collapsible_flow`, `non_null_assertion`,
-  `implicit_state`
+  `import_cycles`, `implicit_state`
 - **Gate framework**: per-path thresholds (`entries`), warning
   severity, baseline mode, opt-in ignore markers
 - **Configuration** via `crap4dart.yaml` with strict validation

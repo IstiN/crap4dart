@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.33.0 — 2026-12-16
+
+- New informational command `map`: deterministic AST-first code
+  cartography, no LLM calls:
+  - **FSM machines** — BLoC/Cubit emit graphs and enum-backed FSMs with
+    `state is X` and `field == Enum.constant` guards, switch-case and
+    direct/closure assignments (block + arrow), initial states, dead
+    ends, no-constant-target insights, deduplicated transitions.
+  - **Whole-code import map** — every file of every scanned repo with
+    repo-root-relative anchors (`<pubspec-name>:lib/...`, basename
+    fallback on collisions), entry/exit points and Tarjan SCC cycle
+    groups (`structure.cycles` in map.json).
+  - **Interactive cytoscape viewer** — Code map / FSM tabs, Dart-precomputed
+    layered layout (no browser layout freezes), wheel pan / ctrl-wheel
+    zoom, scope zoom, search, uncovered highlighting, hover tooltips
+    with anchors and coverage.
+  - **LCOV overlay** — red uncovered states/files, partial yellow,
+    per-repo `coverage/lcov.info` auto-discovery, absolute `SF:` paths.
+  - **LLM exports** — compact Mermaid + JSON graphs and adjacency lists
+    (~6K tokens mermaid for a full FSM map).
+- New gate `import_cycles` (34th): SCC-based import cycle groups above
+  `max_cycle_size` (default 5) — cyclic facade libraries that hide real
+  module size behind per-file limits. Warning severity by default,
+  strict config validation, baseline/severity support. Already flags a
+  7-file cycle in this repo itself (warning).
 ## 0.32.0 — 2026-11-30
 
 Beta-grade breaking change, shipped opt-in: a new config key appears
