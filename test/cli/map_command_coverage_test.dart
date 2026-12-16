@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -73,7 +74,13 @@ end_of_record
     expect(
         result.stdout, contains('Import cycles: 1 groups (largest: 2 files)'));
     final json = File('${dir.path}/build/fsm_map/map.json').readAsStringSync();
-    expect(json, contains('"cycles": [{'));
-    expect(json, contains('"size": 2'));
+    // Machine consumption contract: the whole map.json is valid JSON.
+    final decoded = jsonDecode(json) as Map<String, Object?>;
+    final structure = decoded['structure']! as Map<String, Object?>;
+    final cycles = structure['cycles']! as List<Object?>;
+    final first = cycles.first! as Map<String, Object?>;
+    expect(first['size'], 2);
+    expect(first['files'], isA<List<Object?>>());
+    expect((first['files']! as List<Object?>).first, isA<String>());
   });
 }
