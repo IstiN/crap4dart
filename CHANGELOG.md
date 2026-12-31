@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.33.2 — 2026-12-16
+
+- Updated dependencies to latest: analyzer 14.8.0, image 4.15.1, xml 7.4.0,
+  test 1.34.0 (plus 24 transitive packages).
 ## 0.33.1 — 2026-12-16
 
 - Fix: `map.json`'s `structure.cycles` section was not valid JSON (files
