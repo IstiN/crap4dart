@@ -95,6 +95,7 @@ class SimilarityCommand extends Command<int> {
         jaccardThreshold: jaccard,
         containmentThreshold: containment,
         minShingles: minShingles,
+        clusterMode: similarity.clusterMode,
       );
     } on SimilarityScanTooLargeException catch (e) {
       stderr.writeln(e);
@@ -184,7 +185,10 @@ class SimilarityCommand extends Command<int> {
     for (var i = 0; i < report.clusters.length; i++) {
       final cluster = report.clusters[i];
       stdout.writeln('');
-      stdout.writeln('cluster ${i + 1} — ${cluster.files.length} files:');
+      stdout.writeln(
+        'cluster ${i + 1} — ${cluster.files.length} files '
+        '(representative ${cluster.representative}):',
+      );
       for (final file in cluster.files) {
         final metrics = report.metricsFor(file);
         stdout.writeln(
@@ -227,7 +231,8 @@ class SimilarityCommand extends Command<int> {
             },
         ],
         'clusters': [
-          for (final cluster in report.clusters) {'files': cluster.files},
+          for (final cluster in report.clusters)
+            {'representative': cluster.representative, 'files': cluster.files},
         ],
       }),
     );

@@ -41,6 +41,12 @@ class SimilarityGateConfig implements GateConfigFlags {
   /// when Jaccard is low (a small file largely copied into a big one).
   final double containment;
 
+  /// How crossing pairs merge into clusters: `chain` (transitive,
+  /// default) or `star` (every member matches the cluster's
+  /// representative, so a cluster never lists a member that only
+  /// resembles another member).
+  final SimilarityClusterMode clusterMode;
+
   /// Glob patterns excluded from the gate.
   final List<String> exclude;
 
@@ -54,6 +60,7 @@ class SimilarityGateConfig implements GateConfigFlags {
     this.minShingles = 50,
     this.jaccard = 0.8,
     this.containment = 0.95,
+    this.clusterMode = SimilarityClusterMode.chain,
     this.exclude = const [
       '.git/**',
       '.dart_tool/**',

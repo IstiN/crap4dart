@@ -1,5 +1,22 @@
 import 'gate_context.dart';
 
+/// A secondary location of a violation: another file/line the finding
+/// also concerns (the other occurrences of a clone group, the other
+/// members of a similar-file cluster).
+class GateLocation {
+  /// File the location points into.
+  final String file;
+
+  /// 1-based line number, or `null` when the whole file is meant.
+  final int? line;
+
+  /// Creates a [GateLocation].
+  const GateLocation(this.file, [this.line]);
+
+  @override
+  String toString() => line == null ? file : '$file:$line';
+}
+
 /// A single violation reported by a quality gate.
 class GateViolation {
   /// File the violation belongs to (may be a non-Dart artifact path).
@@ -11,8 +28,18 @@ class GateViolation {
   /// Human readable description of the violation.
   final String message;
 
+  /// Other places the finding also concerns. Diff mode keeps a
+  /// violation when *any* of its locations is a changed line, so a new
+  /// copy of untouched code still fails the run.
+  final List<GateLocation> related;
+
   /// Creates a [GateViolation].
-  const GateViolation({required this.file, this.line, required this.message});
+  const GateViolation({
+    required this.file,
+    this.line,
+    required this.message,
+    this.related = const [],
+  });
 
   @override
   String toString() =>

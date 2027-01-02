@@ -238,6 +238,11 @@ gates:
     ignore_identifiers: false
     # Exclude import/export/part directives from tokenization.
     ignore_imports: false
+    # Tokens an alignment may skip on one side to resume a match, so a
+    # copy with a block inserted or deleted inside it (Type-3, edit-
+    # tolerant clones) is reported as one clone instead of two halves.
+    # 0 (default) keeps exact-block matching.
+    ignore_gaps: 0
     # Skip files whose token stream equals an earlier file's, so a
     # copied file is reported once (CPD --skip-duplicate-files).
     skip_duplicate_files: false
@@ -382,6 +387,10 @@ gates:
     # heavy boilerplate tune down to ~0.5/0.85 plus a baseline.
     jaccard: 0.8
     containment: 0.95
+    # How crossing pairs merge into clusters: `chain` (transitive —
+    # A~B and B~C put A and C together even when they differ) or
+    # `star` (every member matches the cluster's representative).
+    cluster_mode: chain
     # Glob patterns excluded from the gate.
     exclude: ['.git/**', '.dart_tool/**', '.worktrees/**', 'build/**',
               'coverage/**', 'node_modules/**']

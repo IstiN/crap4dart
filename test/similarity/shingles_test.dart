@@ -56,5 +56,12 @@ void main() {
       expect(containment(a, b), closeTo(2 / 3, 1e-9));
       expect(containment(a, {}), 0.0);
     });
+
+    test('sharedCount abandons a count that cannot reach the need', () {
+      expect(sharedCount(a, b), 2);
+      expect(sharedCount(a, b, need: 2), 2);
+      expect(sharedCount(a, b, need: 3), -1);
+      expect(sharedCount(a, {}), 0);
+    });
   });
 }

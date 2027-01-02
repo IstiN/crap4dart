@@ -588,6 +588,7 @@ class _GateConfigReaders {
         'ignore_literals',
         'ignore_identifiers',
         'ignore_imports',
+        'ignore_gaps',
         'skip_duplicate_files',
         kExclude,
         _sourcesKey
@@ -619,6 +620,8 @@ class _GateConfigReaders {
                 ctx),
             ignoreImports: _ConfigScalars.readBool(
                 map, 'ignore_imports', base.matching.ignoreImports, path, ctx),
+            ignoreGaps: _ConfigScalars.readInt(
+                map, 'ignore_gaps', base.matching.ignoreGaps, path, ctx),
             skipDuplicateFiles: _ConfigScalars.readBool(
                 map,
                 'skip_duplicate_files',

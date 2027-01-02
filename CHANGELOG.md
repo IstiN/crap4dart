@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.34.0 — 2026-01-02
+
+Duplication and similarity improvements, modelled on what
+[fastscan](https://github.com/crimeacs/fastscan) does for near-duplicate
+search — its exact candidate filtering, its star clustering, its
+token-level verification and its recall benchmarking:
+
+- **Type-3 (edit-tolerant) clones in the `duplication` gate**: the new
+  `ignore_gaps` knob (default `0`, exact blocks only) lets an alignment
+  skip up to N tokens on one side to resume a match, so a copy with an
+  inserted or deleted block is reported as one clone instead of two
+  halves. Every resume needs a run of matching tokens, so a skip never
+  swallows unrelated code. Clone extents are now the span *all*
+  occurrences agree on (each occurrence keeps its own aligned range), so
+  a clone no longer marks tokens its partner does not duplicate.
+- **Diff mode keeps multi-location findings**: a violation may carry
+  secondary locations (`GateViolation.related`) — a clone group's other
+  occurrences, a similar-file cluster's other members, a file's
+  duplicated lines — and survives filtering when *any* of them changed.
+  Previously new code duplicating untouched code was silently dropped,
+  because the reported line was the untouched occurrence.
+- **Exact prefix filtering in the `similarity` gate**: candidate pairs
+  now come from rarest-first prefix indexing (the PPJoin idea) instead of
+  an inverted index capped at 100 postings, which discarded every
+  high-frequency shingle and lost pairs on boilerplate-heavy corpora (120
+  near-identical files produced no pairs at all). Candidates are verified
+  by counting shared shingles with an early exit, and the count serves
+  both thresholds. No pair that could cross a threshold is lost.
+- **`cluster_mode` for the `similarity` gate**: `chain` (default,
+  transitive merge) or `star`, where a cluster only takes a member
+  through its representative, so no cluster lists a file that merely
+  resembles another member. Clusters now name their `representative`
+  (the member every member matches in star mode, the highest-degree
+  member in chain mode); the `similarity` command prints it.
+- **`check --format sarif`**: a SARIF 2.1.0 log for GitHub code scanning
+  and other SARIF viewers — one rule per failing gate, one result per
+  violation, secondary locations as `relatedLocations`.
+- Recall-contract tests for the duplication knobs (exact copy, renamed
+  locals, changed literal, inserted statement, renamed identifiers) and a
+  brute-force equivalence test for the similarity pruning.
+
 ## 0.33.2 — 2026-12-16
 
 - Updated dependencies to latest: analyzer 14.8.0, image 4.15.1, xml 7.4.0,

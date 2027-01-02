@@ -80,6 +80,7 @@ class _ExtendedGateConfigReaders {
         'min_shingles',
         kJaccard,
         kContainment,
+        kClusterMode,
         kExclude
       },
       (map, base, path, ctx) {
@@ -97,6 +98,8 @@ class _ExtendedGateConfigReaders {
               _ConfigScalars.readNum(map, kJaccard, base.jaccard, path, ctx),
           containment: _ConfigScalars.readNum(
               map, kContainment, base.containment, path, ctx),
+          clusterMode: _ConfigScalars.similarityClusterMode(
+              map, kClusterMode, base.clusterMode, path, ctx),
           exclude:
               _ConfigScalars.strList(map, kExclude, base.exclude, path, ctx),
         );

@@ -90,12 +90,22 @@ Set<int> shinglesFor(String content, SimilarityProfile profile) {
 }
 
 /// The number of shingle hashes present in both sets.
-int intersectionCount(Set<int> a, Set<int> b) {
+int intersectionCount(Set<int> a, Set<int> b) => sharedCount(a, b);
+
+/// The number of shingle hashes present in both sets, or `-1` when the
+/// count is abandoned because fewer than [need] shared shingles are
+/// still reachable. Threshold checks pass the overlap their thresholds
+/// require, so unrelated pairs stop after a few shingles instead of
+/// scanning both sets to the end — the same guarantee either way.
+int sharedCount(Set<int> a, Set<int> b, {int need = 0}) {
   final small = a.length <= b.length ? a : b;
   final large = identical(small, a) ? b : a;
   var shared = 0;
+  var scanned = 0;
   for (final shingle in small) {
     if (large.contains(shingle)) shared++;
+    scanned++;
+    if (shared + (small.length - scanned) < need) return -1;
   }
   return shared;
 }

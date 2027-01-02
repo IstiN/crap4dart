@@ -23,6 +23,7 @@ import '../hooks/hook_installer.dart';
 import '../profile/profile_runner.dart';
 import '../report/badge_svg.dart';
 import '../report/json_reporter.dart';
+import '../report/sarif_reporter.dart';
 import 'exit_codes.dart';
 import 'goldens_command.dart';
 import 'profile_command.dart';
@@ -57,7 +58,7 @@ Future<String> gitTopLevel(String dir) async {
 }
 
 /// Current crap4dart version.
-const String crap4dartVersion = '0.33.2';
+const String crap4dartVersion = '0.34.0';
 const String _runTestsFlag = 'run-tests';
 
 const String _lcovFlag = 'lcov';
@@ -558,7 +559,7 @@ class CheckCommand extends Command<int> with CommandHelpers {
       )
       ..addOption(
         kFormat,
-        allowed: [kConsole, kJson],
+        allowed: [kConsole, kJson, kSarif],
         defaultsTo: kConsole,
         help: kOutputFormatHelp,
       )
@@ -642,10 +643,13 @@ class CheckCommand extends Command<int> with CommandHelpers {
   }
 
   void _printResult(GateRunner runner, GateRunResult result) {
-    if (argResults![kFormat] == kJson) {
-      stdout.writeln(const JsonReporter().renderCheck(result));
-    } else {
-      stdout.writeln(runner.render(result));
+    switch (argResults![kFormat]) {
+      case kJson:
+        stdout.writeln(const JsonReporter().renderCheck(result));
+      case kSarif:
+        stdout.writeln(const SarifReporter().renderCheck(result));
+      default:
+        stdout.writeln(runner.render(result));
     }
   }
 

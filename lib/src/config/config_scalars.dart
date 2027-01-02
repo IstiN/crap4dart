@@ -109,6 +109,27 @@ class _ConfigScalars {
     );
   }
 
+  /// Reads a `cluster_mode:` value (`chain` or `star`).
+  static SimilarityClusterMode similarityClusterMode(
+    YamlMap map,
+    String key,
+    SimilarityClusterMode base,
+    String path,
+    String ctx,
+  ) {
+    final value = map[key];
+    if (value == null) return base;
+    if (value is String) {
+      final parsed = SimilarityClusterMode.tryParse(value);
+      if (parsed != null) return parsed;
+    }
+    throw ConfigException(
+      path,
+      '$ctx.$key',
+      "expected 'chain' or 'star'",
+    );
+  }
+
   static double readNum(
       YamlMap map, String key, double base, String path, String ctx) {
     final value = map[key];

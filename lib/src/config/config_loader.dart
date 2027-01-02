@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import '../gates/gate_ids.dart';
+import '../similarity/similarity_analyzer.dart';
 import 'config.dart';
 
 part 'config_scalars.dart';
