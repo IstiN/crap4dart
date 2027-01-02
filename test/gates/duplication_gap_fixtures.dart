@@ -1,4 +1,3 @@
-
 /// The ten statements of the fixture body, in order.
 const List<String> gapStatements = [
   'final first = items.first',
