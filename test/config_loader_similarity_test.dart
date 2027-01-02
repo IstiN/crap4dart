@@ -1,5 +1,6 @@
 import 'package:crap4dart/src/config/config.dart';
 import 'package:crap4dart/src/config/config_loader.dart';
+import 'package:crap4dart/src/similarity/similarity_analyzer.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -17,6 +18,7 @@ void main() {
         '    min_shingles: 30\n'
         '    jaccard: 0.6\n'
         '    containment: 0.9\n'
+        '    cluster_mode: star\n'
         '    exclude: ["generated/**"]\n',
       );
       final similarity = config.gates.similarity;
@@ -28,6 +30,7 @@ void main() {
       expect(similarity.minShingles, 30);
       expect(similarity.jaccard, 0.6);
       expect(similarity.containment, 0.9);
+      expect(similarity.clusterMode, SimilarityClusterMode.star);
       expect(similarity.exclude, ['generated/**']);
     });
 
@@ -40,6 +43,7 @@ void main() {
       expect(similarity.minShingles, 50);
       expect(similarity.dirs, ['.']);
       expect(similarity.include, ['**/*.md']);
+      expect(similarity.clusterMode, SimilarityClusterMode.chain);
     });
 
     test('unknown keys fail with the full path', () {

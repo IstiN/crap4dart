@@ -112,6 +112,7 @@ crap4dart check --only loc,complexity      # selected gates
 crap4dart check --skip public_docs         # all but some gates
 crap4dart check --run-tests                # run tests with coverage first
 crap4dart check --format json              # machine-readable output
+crap4dart check --format sarif             # SARIF 2.1.0 for code scanning
 crap4dart check --diff                     # only lines changed since HEAD
 crap4dart check --diff-base main           # only lines changed since main
 ```
@@ -272,7 +273,16 @@ it exits 2 when any file would change.
 
 The `similarity` **gate** (in `check`) turns this into CI enforcement:
 one violation per clustered file, baseline-compatible so existing
-clusters can be grandfathered while new ones fail the run.
+clusters can be grandfathered while new ones fail the run. Candidate
+pairs come from exact prefix filtering (rarest shingles first, prefix
+long enough that no qualifying pair is lost), so boilerplate-heavy
+corpora still pair up instead of being capped away. `cluster_mode`
+chooses chain (default, transitive) or `star`, where every member must
+match the cluster's representative instead of only another member.
+
+The `duplication` gate's `ignore_gaps` is the edit-tolerant (Type-3)
+knob: an inserted block inside a copy splits the match in two halves,
+and a gap budget lets them rejoin into one clone.
 
 ### Exit codes
 
@@ -296,8 +306,11 @@ crap4dart analyze --diff
 
 - `check --diff` runs the gates on the changed files and then keeps only
   violations on added/changed lines (file-level violations, e.g. `loc`,
-  survive only for files with real changes). Gate lines are marked with
-  `(diff mode)`.
+  survive only for files with real changes). A violation that concerns
+  several locations — a clone group's other occurrences, a similar-file
+  cluster's other members — survives when *any* of them changed, so new
+  code duplicating untouched code still fails. Gate lines are marked
+  with `(diff mode)`.
 - `analyze --diff` reports only methods whose line range intersects the
   added lines, and the report header/JSON notes the diff base.
 - `--diff` defaults to base `HEAD` (staged + unstaged changes);
@@ -469,6 +482,10 @@ gates:
     # ignore_identifiers: false
     # Exclude import/export/part directives from tokenization.
     # ignore_imports: false
+    # Tokens an alignment may skip on one side to resume a match, so a
+    # copy with a block inserted/deleted inside it (Type-3) is one clone
+    # instead of two halves. 0 = exact blocks only.
+    # ignore_gaps: 0
     # Skip files whose token stream equals an earlier file's, so a
     # copied file is reported once (CPD --skip-duplicate-files).
     # skip_duplicate_files: false
@@ -714,8 +731,11 @@ gates:
   method names, types, field references — visible, so two locals swapped
   against each other never match (interpolated strings become opaque);
   `ignore_literals` replaces string and numeric literals with
-  placeholders. Both are off by default: the default mode reports
-  exact copy-paste only.
+  placeholders. `ignore_gaps` (default `0`) is the Type-3 knob: an
+  inserted or deleted block inside a copy splits an exact match in two,
+  and a budget of N tokens lets the halves rejoin, confirmed by a run of
+  matching tokens so a skip never swallows unrelated code. All three are
+  off by default: the default mode reports exact copy-paste only.
 - **file_naming** — forbids mechanical file names that indicate code was
   split to dodge the `loc` gate instead of along domain boundaries:
   numeric suffixes (`jira_batch1.dart`, `report2.dart`, `configv3.dart`)
@@ -991,6 +1011,15 @@ threshold (exit 2), so it always reflects the actual state. Commit
 fresh.
 
 ## JSON output
+
+`check` also accepts `--format sarif`: a SARIF 2.1.0 log with one rule
+per failing gate and one result per violation (secondary locations, such
+as a clone group's other occurrences, become `relatedLocations`) — ready
+for GitHub code scanning or any SARIF viewer:
+
+```sh
+crap4dart check --format sarif > crap4dart.sarif
+```
 
 `analyze`, `check` and `profile` support `--format json`. Stdout then
 contains only valid JSON (warnings still go to stderr), and exit codes are

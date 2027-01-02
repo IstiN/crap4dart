@@ -3,11 +3,31 @@ part of 'duplication_gate.dart';
 /// Inclusive-start, exclusive-end token range inside one file.
 typedef _TokenRange = ({int start, int end});
 
+/// How one occurrence lines up with the bucket reference: the seed
+/// window grown left and right on both sides. `curStart`/`curEnd` are
+/// the occurrence's own aligned range, `refStart`/`refEnd` the
+/// reference's, and `grownLeft`/`grownRight` how far the occurrence's
+/// side reached beyond its seed.
+typedef _Alignment = ({
+  int fileIndex,
+  int curStart,
+  int curEnd,
+  int grownLeft,
+  int grownRight,
+  int refStart,
+  int refEnd,
+});
+
 /// The duplication engine: window indexing, fingerprint verification,
 /// maximal-extent clone groups, and the greedy longest-first
 /// non-overlapping selection (PMD CPD Match semantics).
 class _CloneDetector {
   static const int _base = 0x9e3779b97f4a7c15;
+
+  /// How many matching tokens confirm a resynchronisation across a gap:
+  /// short enough for a copied block to keep lining up after an inserted
+  /// line, long enough that coincidence inside unrelated code does not.
+  static const int _gapAnchorRun = 4;
 
   static final int _mask = (1 << 64) - 1;
 
@@ -184,6 +204,12 @@ class _CloneDetector {
   /// Builds one candidate clone group from a bucket of window
   /// positions, or null when the bucket holds no real duplicate of at
   /// least [DuplicationMatching.minLines] lines.
+  ///
+  /// Every verified occurrence is aligned against the bucket reference:
+  /// the identical seed window grown left and right, tolerating the gaps
+  /// `ignore_gaps` allows. The group then covers the span all
+  /// occurrences agree on — the intersection of the aligned reference
+  /// ranges — and each occurrence is clipped to it.
   _CloneGroup? _groupFromBucket(
     List<_FileTokens> files,
     List<_TokenPos> positions,
@@ -192,8 +218,8 @@ class _CloneDetector {
   ) {
     final ref = positions.first;
     final refCodes = codeCache[ref.fileIndex]!;
-    final extents = <_TokenRange>[];
-    final occs = <_TokenPos>[];
+    final al = <_Alignment>[];
+    var seeds = 0;
     for (final pos in positions) {
       final codes = codeCache[pos.fileIndex]!;
       if (!_sameWindow(
@@ -205,45 +231,59 @@ class _CloneDetector {
       )) {
         continue; // fingerprint collision, not a real duplicate
       }
-      occs.add(pos);
-      extents.add(
-        _extent(
-          codes,
-          pos.tokenIndex,
-          refCodes,
-          ref.tokenIndex,
-          matching.minTokens,
-        ),
-      );
+      seeds++;
+      // The reference cannot be aligned against itself: it would grow
+      // over the whole file.
+      if (identical(pos, ref)) continue;
+      al.add(_align(pos, codes, refCodes, ref.tokenIndex, matching));
     }
-    if (occs.length < 2) return null;
-    // The reference must not extend against itself — that would grow
-    // its extent over the whole file. The common length therefore
-    // comes from the other occurrences; the reference is anchored at
-    // its own window and clipped to the same length.
-    var commonLen = matching.minTokens;
-    for (var i = 1; i < extents.length; i++) {
-      final (s, e) = (extents[i].start, extents[i].end);
-      commonLen = min(commonLen, e - s);
+    if (seeds < 2) return null;
+    return _group(files, ref, al, matching);
+  }
+
+  /// The clone group of one verified bucket: the reference range is the
+  /// part every alignment reaches, and each occurrence keeps its own
+  /// aligned range clipped to the same amount on either side of the
+  /// seed.
+  _CloneGroup? _group(
+    List<_FileTokens> files,
+    _TokenPos ref,
+    List<_Alignment> alignments,
+    DuplicationMatching matching,
+  ) {
+    final left = alignments.map((a) => ref.tokenIndex - a.refStart).reduce(min);
+    final right = alignments
+        .map((a) => a.refEnd - (ref.tokenIndex + matching.minTokens))
+        .reduce(min);
+    final start = ref.tokenIndex - left;
+    final end = ref.tokenIndex + matching.minTokens + right;
+    final refTokens = files[ref.fileIndex].tokens;
+    if (refTokens[end - 1].line - refTokens[start].line + 1 <
+        matching.minLines) {
+      return null;
     }
-    final refLines = files[occs.first.fileIndex].tokens;
-    final refStart = occs.first.tokenIndex;
-    final lineSpan =
-        refLines[refStart + commonLen - 1].line - refLines[refStart].line + 1;
-    if (lineSpan < matching.minLines) return null;
     return _CloneGroup([
-      _CloneOccurrence(
-        occs.first.fileIndex,
-        refStart,
-        refStart + commonLen,
-      ),
-      for (var i = 1; i < occs.length; i++)
-        _CloneOccurrence(
-          occs[i].fileIndex,
-          extents[i].start,
-          extents[i].start + commonLen,
-        ),
+      _CloneOccurrence(ref.fileIndex, start, end),
+      for (final a in alignments)
+        _occurrence(a, left, right, matching.minTokens),
     ]);
+  }
+
+  /// One occurrence clipped to [left] tokens before and [right] tokens
+  /// after its seed: the alignment may reach further (it carries the
+  /// gap tokens), the reported range stays comparable to the others.
+  _CloneOccurrence _occurrence(
+    _Alignment alignment,
+    int left,
+    int right,
+    int minTokens,
+  ) {
+    final seed = alignment.curStart + alignment.grownLeft;
+    return _CloneOccurrence(
+      alignment.fileIndex,
+      seed - min(alignment.grownLeft, left),
+      seed + minTokens + min(alignment.grownRight, right),
+    );
   }
 
   /// Whether the two token windows are equal by code.
@@ -260,29 +300,149 @@ class _CloneDetector {
     return true;
   }
 
-  /// Maximal extent of the window at [curStart] shared with the
-  /// reference window at [refStart]: grown left and right while the
-  /// surrounding codes match.
-  _TokenRange _extent(
+  /// Aligns the seed window at [curStart] against the reference seed at
+  /// [refStart]: grown left and right while the two token streams match,
+  /// skipping up to [DuplicationMatching.ignoreGaps] tokens on one side
+  /// where a run of [_gapAnchorRun] matches resumes the alignment.
+  _Alignment _align(
+    _TokenPos pos,
+    List<int> cur,
+    List<int> ref,
+    int refStart,
+    DuplicationMatching matching,
+  ) {
+    final curStart = pos.tokenIndex;
+    final left = _growBackward(cur, curStart, ref, refStart, matching);
+    final right = _growForward(
+      cur,
+      curStart + matching.minTokens,
+      ref,
+      refStart + matching.minTokens,
+      matching,
+    );
+    return (
+      fileIndex: pos.fileIndex,
+      curStart: curStart - left.cur,
+      curEnd: curStart + matching.minTokens + right.cur,
+      grownLeft: left.cur,
+      grownRight: right.cur,
+      refStart: refStart - left.ref,
+      refEnd: refStart + matching.minTokens + right.ref,
+    );
+  }
+
+  /// Grows a match forward from the two stream positions; returns how
+  /// many tokens each side consumed.
+  ({int cur, int ref}) _growForward(
     List<int> cur,
     int curStart,
     List<int> ref,
     int refStart,
-    int minTokens,
+    DuplicationMatching matching,
   ) {
-    var start = curStart;
-    var refS = refStart;
-    while (start > 0 && refS > 0 && cur[start - 1] == ref[refS - 1]) {
-      start--;
-      refS--;
+    var curPos = curStart;
+    var refPos = refStart;
+    var budget = matching.ignoreGaps;
+    while (true) {
+      if (curPos < cur.length &&
+          refPos < ref.length &&
+          cur[curPos] == ref[refPos]) {
+        curPos++;
+        refPos++;
+        continue;
+      }
+      final shift = _resync(cur, curPos, ref, refPos, budget);
+      if (shift == null) break;
+      curPos += shift.cur;
+      refPos += shift.ref;
+      budget -= shift.cur + shift.ref;
     }
-    var end = curStart + minTokens;
-    var refE = refStart + minTokens;
-    while (end < cur.length && refE < ref.length && cur[end] == ref[refE]) {
-      end++;
-      refE++;
+    return (cur: curPos - curStart, ref: refPos - refStart);
+  }
+
+  /// Grows a match backward from the two stream positions; returns how
+  /// many tokens each side consumed.
+  ({int cur, int ref}) _growBackward(
+    List<int> cur,
+    int curStart,
+    List<int> ref,
+    int refStart,
+    DuplicationMatching matching,
+  ) {
+    var curPos = curStart;
+    var refPos = refStart;
+    var budget = matching.ignoreGaps;
+    while (true) {
+      if (curPos > 0 && refPos > 0 && cur[curPos - 1] == ref[refPos - 1]) {
+        curPos--;
+        refPos--;
+        continue;
+      }
+      final shift = _resyncBackward(cur, curPos, ref, refPos, budget);
+      if (shift == null) break;
+      curPos -= shift.cur;
+      refPos -= shift.ref;
+      budget -= shift.cur + shift.ref;
     }
-    return (start: start, end: end);
+    return (cur: curStart - curPos, ref: refStart - refPos);
+  }
+
+  /// The smallest gap in either stream that resumes a matching run, or
+  /// null when no alignment resumes within [budget].
+  ({int cur, int ref})? _resync(
+    List<int> cur,
+    int curPos,
+    List<int> ref,
+    int refPos,
+    int budget,
+  ) {
+    for (var skip = 1; skip <= budget; skip++) {
+      if (_anchored(cur, curPos + skip, ref, refPos)) {
+        return (cur: skip, ref: 0);
+      }
+      if (_anchored(cur, curPos, ref, refPos + skip)) {
+        return (cur: 0, ref: skip);
+      }
+    }
+    return null;
+  }
+
+  /// Mirror of [_resync] for backward growth: the gap sits before the
+  /// current positions.
+  ({int cur, int ref})? _resyncBackward(
+    List<int> cur,
+    int curPos,
+    List<int> ref,
+    int refPos,
+    int budget,
+  ) {
+    for (var skip = 1; skip <= budget; skip++) {
+      if (_anchored(
+          cur, curPos - skip - _gapAnchorRun, ref, refPos - _gapAnchorRun)) {
+        return (cur: skip, ref: 0);
+      }
+      if (_anchored(
+          cur, curPos - _gapAnchorRun, ref, refPos - skip - _gapAnchorRun)) {
+        return (cur: 0, ref: skip);
+      }
+    }
+    return null;
+  }
+
+  /// Whether [_gapAnchorRun] tokens match from the two positions — the
+  /// confirmation a resumed alignment needs, so a coincidence inside
+  /// unrelated code does not swallow the rest of a file.
+  bool _anchored(List<int> cur, int curPos, List<int> ref, int refPos) {
+    if (curPos < 0 ||
+        refPos < 0 ||
+        curPos + _gapAnchorRun > cur.length ||
+        refPos + _gapAnchorRun > ref.length) {
+      return false;
+    }
+    for (var i = 0; i < _gapAnchorRun; i++) {
+      if (cur[curPos + i] != ref[refPos + i]) return false;
+    }
+    return true;
   }
 
   /// Computes `base^exp mod 2^64`.

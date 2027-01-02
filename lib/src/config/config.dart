@@ -2,6 +2,7 @@
 library;
 
 import '../common/constants.dart';
+import '../similarity/similarity_analyzer.dart';
 
 part 'gate_configs.dart';
 part 'gate_configs_scattered.dart';

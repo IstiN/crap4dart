@@ -245,6 +245,15 @@ class DuplicationGate implements Gate {
           line: first.tokens[occs.first.startToken].line,
           message: 'clone: $tokenCount tokens / $lineSpan lines, '
               '${locations.length} occurrences: $shown$more',
+          // Every occurrence is a location of the finding: a diff that
+          // only touches a later occurrence still reports the clone.
+          related: [
+            for (final o in occs)
+              GateLocation(
+                context.relativePath(files[o.fileIndex].file),
+                files[o.fileIndex].tokens[o.startToken].line,
+              ),
+          ],
         ),
       );
     }
@@ -285,11 +294,19 @@ class DuplicationGate implements Gate {
     final percent = (dupLineSet.length / file.totalLines) * _percentScale;
     if (percent <= config.threshold) return null;
     final firstLine = dupLineSet.isEmpty ? null : dupLineSet.reduce(min);
+    final relative = context.relativePath(file.file);
     return GateViolation(
-      file: context.relativePath(file.file),
+      file: relative,
       line: firstLine,
       message: '${percent.toStringAsFixed(2)}% duplicated lines > '
           '${config.threshold}%',
+      // The offense is the duplicated lines themselves: in diff mode a
+      // newly duplicated block counts even when the file's first
+      // duplicated line is untouched.
+      related: [
+        for (final line in dupLineSet)
+          if (line != firstLine) GateLocation(relative, line),
+      ],
     );
   }
 

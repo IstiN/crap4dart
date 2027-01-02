@@ -35,6 +35,7 @@ class SimilarityGate implements Gate {
         jaccardThreshold: config.jaccard,
         containmentThreshold: config.containment,
         minShingles: config.minShingles,
+        clusterMode: config.clusterMode,
       );
     } on SimilarityScanTooLargeException catch (e) {
       // An over-broad scope must fail the gate loudly, not crash the
@@ -71,12 +72,24 @@ class SimilarityGate implements Gate {
     final more = cluster.files.length - others.length - 1;
     final metrics = report.metricsFor(path);
     return GateViolation(
-      file: context.relativePath('${context.projectRoot}/$path'),
+      file: _relative(path, context),
       message: 'similar to ${others.join(', ')}'
           '${more > 0 ? ' (+$more more)' : ''} — near-duplicate content '
           '(jaccard ${metrics?.jaccard.toStringAsFixed(2)}, '
           'containment ${metrics?.containment.toStringAsFixed(2)}); reuse the shared '
           'source, generate one of them, or delete the stale copy',
+      // A new file copied from an untouched one is still a new
+      // near-duplicate: every cluster member is a location of the
+      // finding, so diff mode keeps the violation when any of them
+      // changed.
+      related: [
+        for (final member in cluster.files)
+          if (member != path) GateLocation(_relative(member, context)),
+      ],
     );
   }
+
+  /// The project-relative path of one scanned [path].
+  String _relative(String path, GateContext context) =>
+      context.relativePath('${context.projectRoot}/$path');
 }

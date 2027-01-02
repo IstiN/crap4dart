@@ -125,8 +125,8 @@ The tool shall support these commands:
   Restrict violations to added/changed lines (see §9.3). Shall not be
   combined with `--changed`/`--staged`.
 
-- `--config <path>`, `--run-tests`, `--format console|json`
-  As for `analyze`.
+- `--config <path>`, `--run-tests`, `--format console|json|sarif`
+  As for `analyze`; `sarif` writes a SARIF 2.1.0 log (see §9.2.1).
 
 ### 4.4 init
 
@@ -396,6 +396,18 @@ document:
 Warnings shall go to stderr. Exit codes shall be identical to the console
 format.
 
+#### 9.2.1 SARIF Report
+
+With `check --format sarif`, stdout shall contain a single SARIF 2.1.0
+log: one run whose `tool.driver` is `crap4dart` with one `rules` entry
+per gate that reported a violation (`id`, `shortDescription`,
+`fullDescription` from the gate summary), and one `results` entry per
+violation with `ruleId`, `level` (`error`, or `warning` for a
+`severity: warning` gate), `message.text`, and `locations` carrying the
+file URI and, when known, `region.startLine`. Secondary locations of a
+violation (a clone group's other occurrences, a similar-file cluster's
+other members) shall be emitted as `relatedLocations` with 1-based ids.
+
 ### 9.3 Diff Mode
 
 With `--diff` or `--diff-base <ref>`, the tool shall run
@@ -417,7 +429,11 @@ In diff mode:
 - `check` shall run the gates on the diff files and then filter
   violations: a violation with a line number survives only when the line
   was added/changed; a file-level violation (no line) survives only for
-  files with at least one added/changed line. Gate summaries shall be
+  files with at least one added/changed line. A violation may carry
+  secondary locations (`related`) — a clone group's other occurrences, a
+  similar-file cluster's other members, a file's duplicated lines — and
+  survives when any of them satisfies the same rule, so new code
+  duplicating untouched code is still reported. Gate summaries shall be
   kept as computed, and rendered gate lines shall be marked
   `(diff mode)`.
 - The `test_coverage` aggregate is not meaningful in diff mode; the
@@ -747,9 +763,14 @@ replaces string and numeric literals with placeholders,
 keywords included) with a placeholder (CPD `--ignore-identifiers`),
 `ignore_imports` excludes `import`/`export`/`part` directives from
 tokenization, and `skip_duplicate_files` excludes files whose token
-stream equals an earlier file's (CPD `--skip-duplicate-files`). Files
-matching the gate's `exclude` list (default generated files and
-`test/**`) are skipped.
+stream equals an earlier file's (CPD `--skip-duplicate-files`).
+`ignore_gaps` (default `0`, exact blocks only) is the Type-3,
+edit-tolerant knob: an alignment may skip up to that many tokens on one
+side to resume a match, so a copy with a block inserted or deleted
+inside it is reported as one clone instead of two halves. Every resume
+is confirmed by a run of matching tokens, so a skip never swallows
+unrelated code. Files matching the gate's `exclude` list (default
+generated files and `test/**`) are skipped.
 
 Detection is cross-file: every file in the scan is indexed together, so a
 block copied between files (including files in different modules) is
@@ -1116,24 +1137,36 @@ represented as the set of its 8-token shingles.
 Two files are *similar* when Jaccard(A,B) >= `jaccard` (default 0.8)
 OR containment(A,B) >= `containment` (default 0.95; intersection over
 the smaller set — catches a small file largely copied into a big one).
-Similar pairs merge transitively into clusters. Files with fewer than
-`min_shingles` shingles (default 50) are skipped. Shingles are stored
-as 64-bit hashes (not the token strings) so the scan's memory stays
-proportional to the corpus, and exact similarity runs only on candidate
-pairs sharing at least one shingle hash (an inverted index), not on all
-file pairs. A scan whose scope matches more than 20000 files fails the
-gate with an actionable message instead of exhausting memory.
+Similar pairs merge into clusters according to `cluster_mode`: `chain`
+(default, transitive — `A~B` and `B~C` put A and C together even when
+they differ) or `star` (every member matches the cluster's
+representative, so no cluster lists a member that only resembles another
+member). Each cluster names its representative: in star mode the file
+every member matches, in chain mode the member with the most crossing
+pairs (ties broken by path). Files with fewer than `min_shingles`
+shingles (default 50) are skipped. Shingles are stored as 64-bit hashes
+(not the token strings) so the scan's memory stays proportional to the
+corpus. Candidate pairs come from exact prefix filtering: shingles are
+ordered rarest-first, each file indexes only the prefix a matching
+partner cannot fully miss (its length derived from the thresholds), and
+a file probes its whole set against the prefixes of the smaller files —
+boilerplate shingles sink into the suffixes and generate nothing, and no
+pair that could cross a threshold is lost. Surviving pairs are verified
+exactly by counting shared shingles with an early exit. A scan whose
+scope matches more than 20000 files fails the gate with an actionable
+message instead of exhausting memory.
 
 Config keys: `enabled` (default false — opt-in), `severity`,
 `ignorable`, `dirs` (default `['.']`), `include` (default
 `['**/*.md']`), `exclude` (default `.git/**`, `.dart_tool/**`,
 `build/**`, `coverage/**`, `node_modules/**`), `min_shingles`,
-`jaccard`, `containment`. Unknown keys are config errors, as for every
-gate.
+`jaccard`, `containment`, `cluster_mode` (`chain` or `star`). Unknown
+keys are config errors, as for every gate.
 
 Violations: one per clustered file, no line number (similarity is a
-file-level property; in diff mode file-level violations survive only
-for files with real changes). The message names up to two counterparts
+file-level property; the other cluster members are carried as secondary
+locations, so diff mode keeps the violation when *any* member changed —
+a new copy of an untouched file still fails). The message names up to two counterparts
 and the strongest pair metrics. Summary: `N files in M similar-file
 clusters (K scanned)` / `K files scanned, no similar files`.
 

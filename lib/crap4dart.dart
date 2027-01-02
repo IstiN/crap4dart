@@ -16,3 +16,4 @@ export 'src/crap/crap_score.dart';
 export 'src/files/diff_parser.dart';
 export 'src/report/badge_svg.dart';
 export 'src/report/json_reporter.dart';
+export 'src/report/sarif_reporter.dart';

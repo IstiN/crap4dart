@@ -213,11 +213,19 @@ class GateRunner {
     );
   }
 
-  bool _survives(GateViolation violation, DiffLineMap diff) {
-    final line = violation.line;
-    if (line == null) return diff.hasRealChanges(violation.file);
-    return diff.linesFor(violation.file).contains(line);
-  }
+  /// Whether [violation] concerns at least one changed line: its own
+  /// location, or any secondary location it carries (a clone group's
+  /// other occurrences, a similar-file cluster's other members).
+  bool _survives(GateViolation violation, DiffLineMap diff) =>
+      _hitsDiff(violation.file, violation.line, diff) ||
+      violation.related.any((r) => _hitsDiff(r.file, r.line, diff));
+
+  /// Whether the [file]/[line] pointer is touched by the diff. A
+  /// file-level pointer (`line == null`) needs any real change in the
+  /// file.
+  bool _hitsDiff(String file, int? line, DiffLineMap diff) => line == null
+      ? diff.hasRealChanges(file)
+      : diff.linesFor(file).contains(line);
 
   /// Lookup table from gate id to its configuration, built per run from
   /// [gates]. Replaces what used to be three 22-case switch chains —

@@ -70,6 +70,12 @@ const String kJaccard = 'jaccard';
 /// The `containment` similarity setting (CLI option and config key).
 const String kContainment = 'containment';
 
+/// The `cluster_mode` similarity setting (config key and CLI option).
+const String kClusterMode = 'cluster_mode';
+
+/// The `sarif` output format (SARIF 2.1.0 for code scanning).
+const String kSarif = 'sarif';
+
 /// The `.dart_tool` directory of a package.
 const String kDartToolDir = '.dart_tool';
 
@@ -87,7 +93,8 @@ const String kConfigHelp = 'Path to a crap4dart.yaml config file.';
 
 /// The help text of the shared `--format` option.
 const String kOutputFormatHelp =
-    'Output format (json writes only JSON to stdout).';
+    'Output format (json writes only JSON to stdout; check also accepts '
+    'sarif for code scanning).';
 
 /// The help text of the shared `--diff-base` option.
 const String kDiffBaseHelp =

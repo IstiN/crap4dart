@@ -142,6 +142,14 @@ class DuplicationMatching {
   /// default.
   final bool ignoreIdentifiers;
 
+  /// How many tokens an alignment may skip on one side to resume a
+  /// match: an inserted or deleted block inside a copy (Type-3,
+  /// edit-tolerant clones) splits an exact match into two halves, and
+  /// this budget lets the halves rejoin. `0` (default) detects exact
+  /// blocks only. Confirmed by a run of matching tokens, so a skip never
+  /// swallows unrelated code.
+  final int ignoreGaps;
+
   /// Whether `import`/`export`/`part` directives are excluded from
   /// tokenization — boilerplate that otherwise inflates duplication.
   /// Off by default.
@@ -161,6 +169,7 @@ class DuplicationMatching {
     this.ignoreLiterals = false,
     this.ignoreIdentifiers = false,
     this.ignoreImports = false,
+    this.ignoreGaps = 0,
     this.skipDuplicateFiles = false,
   });
 }
